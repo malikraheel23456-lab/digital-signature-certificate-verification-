@@ -1,102 +1,54 @@
-# Digital Signature and Certificate Verification System
+# Digital Signature and Certificate Verification System — Updated Classroom Version
 
-**Selected course artifact:**  Digital Signature and Certificate Verification System  
-**Implementation:** Python, Streamlit, `cryptography`, RSA-PSS, SHA-256
+## What changed
+- Admin-managed employee public-key registry.
+- Verification uses the public key registered for the selected employee, rather than trusting a JSON file uploaded by the verifier.
+- Key status can be ACTIVE or REVOKED.
+- Manager → HR → VC sequential approval demonstration.
+- PDF report includes signer, role, registered-key trust and approval summary.
+- Existing RSA-2048, RSA-PSS and SHA-256 signing/verification are retained.
 
-## 1. Project overview
-This project creates a classroom prototype for digitally signing documents and verifying whether the document has changed. It also includes a simulated trusted-key directory record so a verifier can compare a public key with a recorded key fingerprint and status.
+## Important limitation
+This is still an educational prototype. SQLite is used for demonstration; Streamlit-hosted local files may not be persistent across restarts/redeployments. It is not a production PKI, certificate authority, identity proofing service, or legally binding approval system. The admin must verify employee identity outside the app before registering a key. For real use, use managed authentication, a persistent protected database, encrypted/offline private-key custody, audit controls and an organizational CA/PKI.
 
-## 2. Features
-- Generate an RSA-2048 public/private key pair.
-- Create a simulated trusted-key record with owner label, key ID, SHA-256 fingerprint and ACTIVE status.
-- Sign the exact bytes of a document using RSA-PSS with SHA-256.
-- Verify a document/signature/public-key combination.
-- Detect a modified document, modified signature or unrelated public key.
-- Check whether the supplied public key matches an ACTIVE classroom trust record.
-- Download generated keys, signature and trust record.
-- Analytics dashboard with live counts and charts based on actual app activity.
-- SQLite activity history for signing and verification attempts.
-- Download activity history as CSV.
-- Download an individual verification report as PDF.
-
-## 3. Requirements
-- Windows 10/11
-- Python 3.10 or newer
-- VS Code (recommended)
-
-## 4. Installation on Windows
-Open the project folder in VS Code. Open Terminal and run:
-
+## Install (Windows)
 ```powershell
 py -m venv .venv
 .venv\Scripts\activate
-python -m pip install --upgrade pip
 pip install -r requirements.txt
 ```
 
-If `py` is not recognized, try `python` instead.
+## Configure Admin password locally
+Create `.streamlit/secrets.toml`:
+```toml
+ADMIN_PASSWORD = "replace-with-a-long-private-password"
+```
+Do not upload `secrets.toml` to GitHub. It is included in `.gitignore` in a normal deployment; if not, add it before pushing.
 
-## 5. Run the application
+For Streamlit Community Cloud, open App settings → Secrets and add the same TOML setting there.
 
+## Run
 ```powershell
 streamlit run app.py
 ```
 
-The application opens in your browser. If it does not open automatically, use the local URL printed in the terminal (normally `http://localhost:8501`).
+## Workflow
+1. Each employee generates an RSA key pair.
+2. Employee keeps `private_key.pem` secret and gives only `public_key.pem` to Admin.
+3. Admin checks the person's identity separately, then registers their public key and role in Admin Key Registry.
+4. Signer signs the document using their private key.
+5. Verifier selects the claimed signer and uploads the document plus `.sig`. The app checks the signature using the registered public key.
+6. For staged approval, upload the same unchanged document in Approval Workflow. Manager signs first, then HR, then VC. Each stage must use a private key matching that employee's registered public key.
+7. Any document edit changes its hash and invalidates signatures made over the original bytes.
 
-## 6. New dashboard and reporting features
-- **Dashboard:** displays total activities, signed documents, verification attempts, valid signatures, invalid signatures and trusted-key matches.
-- **Charts:** automatically update from records saved by this application. Charts are empty until you sign or verify documents.
-- **Activity History:** stores timestamp, action, filename and verification metadata in `verification_history.db`.
-- **CSV export:** download the activity history for analysis.
-- **PDF report:** after a verification attempt, download a report containing the result and public-key fingerprint.
-- The local database does not store document contents, private keys or signature bytes.
-
-## 7. Demonstration workflow
-1. Open **Generate Keys & Trust Record**.
-2. Enter a signer label such as `BZU Examination Office`.
-3. Generate the RSA key pair.
-4. Download `private_key.pem`, `public_key.pem` and `trusted_key_record.json`.
-5. Open **Sign a Document** and upload a sample PDF/TXT plus `private_key.pem`.
-6. Download the generated `.sig` file.
-7. Open **Verify a Document** and upload the same document, `.sig`, `public_key.pem` and `trusted_key_record.json`.
-8. Confirm that signature status is VALID and simulated key trust is TRUSTED.
-9. For tampering test, edit the document (even one character), save it under a new name and verify again. The signature should be INVALID.
-10. For wrong-key test, generate a second key pair and upload its public key. Verification should be INVALID.
-
-## 8. Run automated tests
-
+## Tests
 ```powershell
 pytest -v
 ```
 
-## 9. Project structure
-
-```text
-Digital_Signature_Certificate_Verification_System/
-├── app.py
-├── crypto_utils.py
-├── database.py
-├── reports.py
-├── requirements.txt
-├── README.md
-├── report.pdf
-├── verification_history.db  (created automatically)
-├── tests/
-│   └── test_crypto.py
-├── docs/
-│   └── architecture.mmd
-└── sample_documents/
-    └── sample_university_notice.txt
-```
-
-## 10. Security and academic limitations
-- RSA-PSS is used for signatures; RSA encryption padding is not used because this project is about signing, not encrypting.
-- SHA-256 is used as the message digest within RSA-PSS.
-- The private key generated by this classroom application is unencrypted for ease of demonstration. Store it securely and do not share it. A production system should use encrypted key storage and stronger operational controls.
-- The trust record is a simulated local directory entry, not an X.509 certificate, certificate chain, revocation service or real certificate authority.
-- A valid signature establishes that the corresponding private key signed the exact bytes being verified. Real-world identity and authorization require reliable key enrollment and governance.
-- Use only synthetic or authorized test documents.
-
-## 11. Brief RSA-PSS and ElGamal signature comparison
-RSA-PSS is the implemented scheme. It uses RSA keys and randomized padding for signatures. ElGamal signatures are based on discrete-logarithm assumptions and require different parameters and signing/verification procedures. Their security assumptions and parameter choices differ; they are not interchangeable. This prototype implements RSA-PSS only.
+## Files
+- `app.py`: Streamlit interface and workflows.
+- `database.py`: SQLite employee registry, approvals and activity history.
+- `crypto_utils.py`: RSA key generation, RSA-PSS signing, verification and fingerprints.
+- `reports.py`: PDF report.
+- `tests/test_crypto.py`: cryptographic tests.

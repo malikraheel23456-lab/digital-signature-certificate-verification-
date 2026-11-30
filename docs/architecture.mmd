@@ -1,13 +1,14 @@
 flowchart TD
-    A[Signer / University Office] --> B[Select Document]
-    B --> C[Load RSA Private Key]
-    C --> D[Hash and Sign with RSA-PSS + SHA-256]
-    D --> E[Document + Signature File]
-    F[Verifier] --> G[Upload Document, Signature and Public Key]
-    G --> H[Verify RSA-PSS Signature]
-    H --> I{Signature valid?}
-    I -- No --> J[Reject: INVALID]
-    I -- Yes --> K[Optional Trusted-Key Record Check]
-    K --> L{Fingerprint matches and status ACTIVE?}
-    L -- Yes --> M[Signature VALID + Key TRUSTED]
-    L -- No --> N[Signature VALID, Key NOT TRUSTED]
+    A[Admin verifies employee identity offline] --> B[Register employee public key and role]
+    C[Employee generates RSA key pair] --> D[Employee keeps private key secret]
+    C --> E[Submit public key to Admin]
+    E --> B
+    F[Manager signs exact document bytes] --> G[Document + signature]
+    G --> H[Verifier selects registered employee]
+    H --> I[Verify RSA-PSS with registered public key]
+    I --> J{Signature valid and key ACTIVE?}
+    J -- No --> K[Reject / Not trusted]
+    J -- Yes --> L[Manager approval]
+    L --> M[HR approval]
+    M --> N[VC approval]
+    N --> O[Approval records and PDF report]

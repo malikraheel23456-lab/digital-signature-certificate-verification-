@@ -1,4 +1,4 @@
-"""PDF report generation for an individual verification attempt."""
+"""PDF report generation."""
 from io import BytesIO
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import getSampleStyleSheet
@@ -12,18 +12,22 @@ def create_verification_pdf(result):
     doc = SimpleDocTemplate(buffer, pagesize=A4, rightMargin=18*mm, leftMargin=18*mm,
                             topMargin=18*mm, bottomMargin=18*mm)
     styles = getSampleStyleSheet()
-    story = [Paragraph("Digital Signature Verification Report", styles["Title"]),
-             Spacer(1, 8*mm),
-             Paragraph("Academic prototype report — RSA-PSS + SHA-256", styles["Normal"]),
-             Spacer(1, 8*mm)]
+    story = [
+        Paragraph("Digital Signature Verification Report", styles["Title"]),
+        Spacer(1, 8*mm),
+        Paragraph("Academic prototype report — RSA-PSS + SHA-256", styles["Normal"]),
+        Spacer(1, 8*mm)
+    ]
     rows = [
         ["Field", "Result"],
         ["Document", result.get("filename", "Unknown")],
         ["Verification time", result.get("timestamp", "")],
         ["Digital signature", result.get("signature_status", "NOT CHECKED")],
-        ["Simulated key trust", result.get("trust_status", "NOT CHECKED")],
-        ["Trust record owner", result.get("owner") or "Not supplied"],
+        ["Registered employee", result.get("employee_name", "Not selected")],
+        ["Employee role", result.get("employee_role", "Not available")],
+        ["Registered key trust", result.get("trust_status", "NOT CHECKED")],
         ["SHA-256 public-key fingerprint", result.get("fingerprint", "")],
+        ["Approval workflow", result.get("approval_summary", "Not checked")]
     ]
     table = Table(rows, colWidths=[55*mm, 110*mm], repeatRows=1)
     table.setStyle(TableStyle([
@@ -35,12 +39,16 @@ def create_verification_pdf(result):
         ("LEFTPADDING", (0,0), (-1,-1), 7),
         ("RIGHTPADDING", (0,0), (-1,-1), 7),
         ("TOPPADDING", (0,0), (-1,-1), 7),
-        ("BOTTOMPADDING", (0,0), (-1,-1), 7),
+        ("BOTTOMPADDING", (0,0), (-1,-1), 7)
     ]))
-    story.extend([table, Spacer(1, 8*mm),
-                  Paragraph("Interpretation", styles["Heading2"]),
-                  Paragraph(result.get("interpretation", ""), styles["BodyText"]),
-                  Spacer(1, 5*mm),
-                  Paragraph("Important: A valid signature confirms that the corresponding private key signed these exact document bytes. The simulated trust record is an educational model, not an X.509 certificate or production certificate authority.", styles["Italic"])])
+    story.extend([
+        table, Spacer(1, 8*mm),
+        Paragraph("Interpretation", styles["Heading2"]),
+        Paragraph(result.get("interpretation", ""), styles["BodyText"]),
+        Spacer(1, 5*mm),
+        Paragraph("A valid signature proves that the corresponding private key signed these exact bytes. "
+                  "The employee registry is an educational, app-managed directory, not a production PKI "
+                  "or legal identity authority.", styles["Italic"])
+    ])
     doc.build(story)
     return buffer.getvalue()
