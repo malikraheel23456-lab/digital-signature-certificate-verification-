@@ -81,28 +81,27 @@ elif page == "Admin Key Registry":
                 suggested_roles = [
                     "Owner", "Employee", "Manager", "HR Officer", "Finance Officer",
                     "IT Officer", "Admin Officer", "Operations Officer", "Compliance Officer",
-                    "Security Officer", "Department Head", "Director", "Principal",
-                    "Registrar", "VC"
+                    "Security Officer", "Department Head", "Director", "Principal", "Registrar", "VC"
                 ]
-                role_choice = st.selectbox("Employee designation (suggested list)", suggested_roles + ["Custom designation..."])
-                custom_role = st.text_input("Enter custom designation (optional)")
-                role = custom_role.strip() if custom_role.strip() else role_choice
+                role_choice = st.selectbox("Designation (15 suggestions)", suggested_roles + ["Custom designation..."])
+                custom_role = st.text_input("Custom designation (optional)", placeholder="Type another role if needed")
+                role = custom_role.strip() if custom_role.strip() else ("" if role_choice == "Custom designation..." else role_choice)
                 key_file = st.file_uploader("Employee public_key.pem", type=["pem"])
                 submitted = st.form_submit_button("Register employee key")
             if submitted:
                 try:
                     if not name.strip():
-                        raise ValueError("Enter employee full name.")
-                    if not role.strip() or role == "Custom designation...":
-                        raise ValueError("Select or type an employee designation.")
+                        raise ValueError("Employee full name is required.")
+                    if not role:
+                        raise ValueError("Select a designation or type a custom designation.")
                     if not key_file:
                         raise ValueError("Upload the employee's public key.")
                     pem = key_file.getvalue()
                     fp = public_key_fingerprint(pem)
-                    register_employee(name.strip(), role.strip(), pem, fp)
-                    st.success(f"{name.strip()} ({role.strip()}) registered. Fingerprint: {fp}")
+                    register_employee(name.strip(), role, pem, fp)
+                    st.success(f"{name.strip()} ({role}) registered. Fingerprint: {fp}")
                     add_activity("KEY_REGISTERED", name.strip(), trust_status="TRUSTED",
-                                 fingerprint=fp, details=f"Admin registered {role.strip()} public key.")
+                                 fingerprint=fp, details=f"Admin registered {role} public key.")
                 except Exception as exc:
                     st.error(f"Registration failed: {exc}")
         elif entered:
@@ -216,43 +215,43 @@ elif page == "Verify Document":
                                "verification_report.pdf", mime="application/pdf")
 
 elif page == "Approval Workflow":
-    st.subheader("Manager → HR → VC approval workflow")
-    st.caption("Each stage signs the exact same document bytes. Any change to the document creates a different SHA-256 hash.")
+    st.subheader("Document approval workflow")
+    st.caption("Each approval signs the exact same document bytes. Any change to the document creates a different SHA-256 hash.")
     doc = st.file_uploader("Upload document for approval", key="approval_doc")
     employees = get_employees(active_only=True)
     if doc:
         digest = document_sha256(doc.getvalue())
         existing = get_approvals(digest)
-        order = ["Manager", "HR", "VC"]
-        completed_roles = [a["role"] for a in existing]
-        next_role = next((r for r in order if r not in completed_roles), None)
+        approval_limit = 3
+        completed = len(existing)
         st.write(f"**Document SHA-256:** `{digest}`")
-        st.write("**Approval progress:** " + " → ".join([f"{r} ✓" if r in completed_roles else r for r in order]))
+        progress = [f"Approval {i + 1} ✓" if i < completed else f"Approval {i + 1}" for i in range(approval_limit)]
+        st.write("**Approval progress:** " + " → ".join(progress))
         if existing:
-            st.dataframe(pd.DataFrame([{"Employee": a["name"], "Role": a["role"],
-                                        "Time": a["timestamp"], "Key status": a["employee_status"]}
-                                       for a in existing]), use_container_width=True, hide_index=True)
-        if next_role is None:
-            st.success("All three approval stages have been recorded.")
+            st.dataframe(pd.DataFrame([{"Approver": a["name"], "Designation": a["role"],
+                                        "Approval": f"Approval {i + 1}", "Time": a["timestamp"],
+                                        "Key status": a["employee_status"]}
+                                       for i, a in enumerate(existing)]), use_container_width=True, hide_index=True)
+        if completed >= approval_limit:
+            st.success("All approval stages have been recorded.")
         else:
-            st.info(f"Next required approval: {next_role}")
-            role_employees = [e for e in employees if e["role"] == next_role]
-            if not role_employees:
-                st.warning(f"No active {next_role} key is registered. Ask Admin to register it.")
+            st.info(f"Next approval: {completed + 1} of {approval_limit}")
+            if not employees:
+                st.warning("No active employees are registered. Register employee keys in Admin Key Registry.")
             else:
-                chosen_id = st.selectbox("Approving employee", [e["id"] for e in role_employees],
-                                         format_func=lambda x: next(e["name"] for e in role_employees if e["id"] == x))
-                private_file = st.file_uploader(f"{next_role}'s private_key.pem", type=["pem"], key="approval_private")
-                if st.button(f"Record {next_role} approval", disabled=(private_file is None)):
+                chosen_id = st.selectbox("Approver", [e["id"] for e in employees],
+                                         format_func=lambda x: next(e["name"] + " — " + e["role"] for e in employees if e["id"] == x))
+                private_file = st.file_uploader("Approver's private key (.pem)", type=["pem"], key="approval_private")
+                if st.button("Record approval", disabled=(private_file is None)):
                     try:
-                        emp = next(e for e in role_employees if e["id"] == chosen_id)
+                        emp = next(e for e in employees if e["id"] == chosen_id)
                         signature = sign_document(doc.getvalue(), private_file.getvalue())
                         if not verify_signature(doc.getvalue(), signature, emp["public_key_pem"]):
                             raise ValueError("This private key does not match the employee's registered public key.")
-                        add_approval(digest, emp["id"], next_role, signature)
+                        add_approval(digest, emp["id"], emp["role"], signature)
                         add_activity("APPROVED", doc.name, "VALID", "TRUSTED", emp["fingerprint"],
-                                     f"{next_role} approval by {emp['name']}")
-                        st.success(f"{next_role} approval recorded. Refresh to see the next stage.")
+                                    f"Approval {completed + 1} by {emp['name']}")
+                        st.success(f"Approval {completed + 1} recorded. Refresh to continue.")
                     except Exception as exc:
                         st.error(f"Approval failed: {exc}")
     else:
@@ -287,7 +286,7 @@ elif page == "Backend & Complete Workflow":
         ("3. Sign document", "The signer uses their private key to create an RSA-PSS signature."),
         ("4. Verify signature", "The verifier checks the signature using the registered public key."),
         ("5. Check trust", "The app checks whether the public key belongs to an ACTIVE registered record."),
-        ("6. Approve", "Three approval stages use registered active employees and sign the same document hash in sequence."),
+        ("6. Approve", "Three approval stages are completed by active registered employees, signing the same document hash in sequence."),
         ("7. Record & report", "SQLite stores activity/approval records; reports.py creates a PDF report.")
     ]
     flow_cols = st.columns(4)
@@ -310,7 +309,7 @@ elif page == "Backend & Complete Workflow":
         "The app reads the exact uploaded file bytes and calls sign_document(). The private key creates a digital signature; the document itself is not encrypted.",
         "The verifier supplies the original document, signature file and claimed signer. verify_signature() checks whether the signature matches those exact bytes and that public key.",
         "evaluate_registered_trust() compares the public-key fingerprints and checks the employee key status. A valid signature alone does not prove a real-world identity.",
-        "Approval Workflow has three generic approval stages. Any selected active registered employee can approve; the app checks that the supplied private key matches that employee's registered public key.",
+        "Approval Workflow uses three generic stages. Any active registered employee can be selected for each stage; the app verifies the uploaded private key against that employee's registered public key.",
         "database.py stores the activity and approval records in SQLite. reports.py creates a downloadable PDF verification report."
     ]
     st.write(explanations[stage_index])
@@ -480,25 +479,20 @@ elif page == "Backend & Complete Workflow":
             st.success("Expected result: INVALID. The changed document does not match the original signature.")
 
     st.markdown("### 4. Generic approval stages")
-    st.write(
-        "The approval workflow has three generic stages. Each stage can be completed by any active employee "
-        "registered in the Admin Key Registry. The employee's registered designation is displayed in the directory, "
-        "but it does not force a Manager, HR, or VC sequence."
-    )
+    st.write("Approval has three stages. Any active employee registered in Admin Key Registry can be selected for each stage. Designations are shown in the employee directory and do not impose a Manager/HR/VC sequence.")
     registered = get_employees(active_only=False)
     active_registered = [e for e in registered if e["status"] == "ACTIVE"]
     stage_cols = st.columns(3)
-    for i, col in enumerate(stage_cols, start=1):
+    for stage_no, col in enumerate(stage_cols, start=1):
         with col:
             with st.container(border=True):
-                st.markdown(f"**Approval {i}**")
-                st.caption("Any active registered employee can approve this stage.")
+                st.markdown(f"**Approval {stage_no}**")
+                st.caption("Any active registered employee may approve.")
     if active_registered:
-        st.markdown("**Active registered employees available for approval:**")
-        st.dataframe(pd.DataFrame([{"Name": e["name"], "Designation": e["role"]} for e in active_registered]),
-                     use_container_width=True, hide_index=True)
+        st.markdown("**Active registered employees:**")
+        st.dataframe(pd.DataFrame([{"Name": e["name"], "Designation": e["role"]} for e in active_registered]), use_container_width=True, hide_index=True)
     else:
-        st.info("No active employees are registered yet. Add employees in Admin Key Registry.")
+        st.info("No active registered employees yet. Register keys in Admin Key Registry.")
 
     st.markdown("### 5. What is happening behind the screens?")
     backend_rows = [
