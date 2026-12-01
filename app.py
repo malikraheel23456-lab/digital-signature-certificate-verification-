@@ -1,5 +1,6 @@
 import streamlit as st
 import pandas as pd
+import hashlib
 from datetime import datetime
 from database import (
     init_db, add_activity, get_activities, clear_activities,
@@ -26,16 +27,20 @@ with st.expander("Important security note"):
         "prototype, not a production certificate authority (CA) or legal PKI."
     )
 
-page = st.sidebar.radio("Navigation", [
+pages = [
     "Dashboard", "Admin Key Registry", "Generate Keys", "Sign Document",
-    "Verify Document", "Approval Workflow", "Activity History"
-])
+    "Verify Document", "Approval Workflow", "Activity History",
+    "Backend & Complete Workflow"
+]
+page = st.sidebar.radio("Navigation", pages)
+
 
 def get_admin_password():
     try:
         return st.secrets.get("ADMIN_PASSWORD", "")
     except Exception:
         return ""
+
 
 if page == "Dashboard":
     st.subheader("📊 Activity Dashboard")
@@ -254,6 +259,119 @@ elif page == "Activity History":
             st.success("Activity history cleared. Refresh the page.")
     else:
         st.info("No activity recorded yet.")
+
+elif page == "Backend & Complete Workflow":
+    st.subheader("🧩 Backend & Complete Workflow")
+    st.write(
+        "This section explains what happens behind the Streamlit screens: how the application "
+        "creates keys, registers public keys, signs documents, verifies signatures, records approvals, "
+        "stores activity and prepares a PDF report."
+    )
+
+    st.markdown("### 1. System architecture")
+    st.code(
+        "User\n"
+        "  │\n"
+        "  ▼\n"
+        "Streamlit interface (app.py)\n"
+        "  │  collects files and user actions\n"
+        "  ├───────────────┐\n"
+        "  ▼               ▼\n"
+        "crypto_utils.py   database.py\n"
+        "  │               │\n"
+        "  │               └── SQLite database\n"
+        "  │                   employees / approvals / activity\n"
+        "  ▼\n"
+        "RSA + SHA-256 cryptographic operations\n"
+        "  │\n"
+        "  ▼\n"
+        "Verification result ──► reports.py ──► PDF report",
+        language="text"
+    )
+    st.caption(
+        "app.py is the controller and user interface. crypto_utils.py performs cryptographic "
+        "operations. database.py stores application records. reports.py creates the PDF report."
+    )
+
+    st.markdown("### 2. Complete project workflow")
+    workflow = [
+        ("01 — Generate keys", "The app creates an RSA public/private key pair. The private key is kept by its owner; only the public key is submitted for registration."),
+        ("02 — Register public key", "An administrator checks the employee outside the app and registers their public key, role and SHA-256 fingerprint."),
+        ("03 — Sign document", "The signer uploads the document and private key. The app creates an RSA-PSS signature using SHA-256."),
+        ("04 — Verify signature", "The verifier uploads the original document and .sig file, then selects the claimed signer. Verification checks whether the signature matches the exact document bytes and registered public key."),
+        ("05 — Check key trust", "The app checks the selected employee record and whether its key status is ACTIVE. A mathematically valid signature alone does not establish a real-world identity."),
+        ("06 — Multi-role approval", "The workflow requests approvals in order: Manager → HR → VC. Each approver must use a private key matching their registered public key."),
+        ("07 — Save records and report", "The app records actions and approval information in SQLite and can create a downloadable PDF verification report.")
+    ]
+    for heading, detail in workflow:
+        with st.container(border=True):
+            st.markdown(f"**{heading}**")
+            st.write(detail)
+
+    st.markdown("### 3. Three core cryptographic concepts")
+    with st.expander("A. RSA — Public-key cryptography", expanded=True):
+        st.write(
+            "RSA uses a mathematically related key pair. The public key can be shared and is used "
+            "to verify a signature. The private key must remain secret and is used to create the signature. "
+            "This project generates RSA-2048 keys."
+        )
+        st.code("Private key  → create signature\nPublic key   → verify signature", language="text")
+    with st.expander("B. SHA-256 — Document fingerprint"):
+        st.write(
+            "SHA-256 converts the document's exact bytes into a fixed-length 256-bit digest "
+            "(usually displayed as 64 hexadecimal characters). If the document changes, its digest "
+            "will almost certainly change. A hash is not encryption and cannot be used to recover the document."
+        )
+        sample = st.text_area("Try the hash-change demo: edit the text", "My original document", key="hash_demo")
+        digest = hashlib.sha256(sample.encode("utf-8")).hexdigest()
+        st.write("**SHA-256 digest of the text above:**")
+        st.code(digest)
+        st.caption("Change even one character and compare the new digest.")
+    with st.expander("C. RSA-PSS — Digital signature scheme"):
+        st.write(
+            "RSA-PSS is the padding/signature scheme used with RSA. In this project, SHA-256 "
+            "is used with MGF1 based on SHA-256 and the cryptography library's maximum PSS salt length. "
+            "The verifier checks the signature against the original document and public key."
+        )
+        st.code("Document bytes → SHA-256 (inside signature operation)\n"
+                "Private key + RSA-PSS → digital signature\n"
+                "Original bytes + signature + public key → VALID / INVALID", language="text")
+
+    st.markdown("### 4. Database structure")
+    st.write("The current backend uses SQLite (`verification_history.db`) with three main tables:")
+    db_rows = [
+        {"Table": "employees", "Purpose": "Stores employee name, role, public key, fingerprint, ACTIVE/REVOKED status and registration time."},
+        {"Table": "approvals", "Purpose": "Stores document hash, employee ID, role, signature and approval timestamp."},
+        {"Table": "activity", "Purpose": "Stores action history, filename, timestamp, signature/trust statuses, fingerprint and details."}
+    ]
+    st.dataframe(pd.DataFrame(db_rows), use_container_width=True, hide_index=True)
+
+    st.markdown("### 5. Python files and their responsibilities")
+    files_rows = [
+        {"File": "app.py", "Responsibility": "Streamlit pages, navigation, user input and coordination of backend functions."},
+        {"File": "crypto_utils.py", "Responsibility": "RSA key generation, PEM handling, SHA-256 fingerprints/hashes, RSA-PSS signing and verification, registered-key trust checks."},
+        {"File": "database.py", "Responsibility": "SQLite initialization and employee, approval and activity database operations."},
+        {"File": "reports.py", "Responsibility": "Builds the downloadable PDF verification report."},
+        {"File": "requirements.txt", "Responsibility": "Lists the Python packages needed to run the app."}
+    ]
+    st.dataframe(pd.DataFrame(files_rows), use_container_width=True, hide_index=True)
+
+    st.markdown("### 6. What the result means")
+    st.success("VALID + TRUSTED means the signature matched the uploaded original document and the selected public key matched an active registered employee record.")
+    st.warning("INVALID or NOT TRUSTED means the signature check or registered-key trust check failed. The document should not be accepted as verified.")
+    st.info(
+        "A recorded Manager → HR → VC sequence indicates that the app has stored those approval steps "
+        "for the same document hash. It is an application workflow, not an independent legal approval authority."
+    )
+
+    st.markdown("### 7. Security boundaries and limitations")
+    st.markdown(
+        "- **Not a full certificate authority:** this project uses an app-managed public-key directory; it does not issue or validate X.509 certificates.\n"
+        "- **Identity verification is external:** an administrator must independently check a person's identity before registering a key.\n"
+        "- **Private-key handling:** signing keys are uploaded to the app process. Do not use real confidential documents or expose private keys in a public deployment.\n"
+        "- **Database persistence:** the app uses local SQLite. On hosted environments, local files may not provide durable storage across restarts or redeployments.\n"
+        "- **Production hardening:** a real deployment needs secure key custody, persistent managed storage, access controls, audit protections, backups and security review."
+    )
 
 st.divider()
 st.caption("Classroom prototype only. Do not use for confidential or legally binding documents. Private keys are uploaded to the app process for signing; use secure offline signing and a persistent managed database before real deployment.")
