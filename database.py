@@ -79,8 +79,9 @@ def register_employee(name, role, public_key_pem, fingerprint):
     name = name.strip()
     if not name:
         raise ValueError("Employee name is required.")
-    if role not in ("Manager", "HR", "VC"):
-        raise ValueError("Role must be Manager, HR, or VC.")
+    role = role.strip()
+    if not role:
+        raise ValueError("Designation is required.")
     now = datetime.now(timezone.utc).isoformat()
     with connect() as conn:
         conn.execute(
