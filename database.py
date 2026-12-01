@@ -79,9 +79,9 @@ def register_employee(name, role, public_key_pem, fingerprint):
     name = name.strip()
     if not name:
         raise ValueError("Employee name is required.")
+    if not isinstance(role, str) or not role.strip():
+        raise ValueError("Employee designation must be a non-empty string.")
     role = role.strip()
-    if not role:
-        raise ValueError("Designation is required.")
     now = datetime.now(timezone.utc).isoformat()
     with connect() as conn:
         conn.execute(
