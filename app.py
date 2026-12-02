@@ -16,6 +16,71 @@ from certificate_utils import validate_x509_certificate
 
 st.set_page_config(page_title="Digital Signature & Certificate Verification",
                    page_icon="🔐", layout="wide")
+
+# Presentation-ready visual theme (UI only; application logic is unchanged).
+st.markdown("""
+<style>
+:root {
+  --app-ink: #29352f;
+  --app-muted: #68756d;
+  --app-green: #527b68;
+  --app-green-dark: #3e6553;
+  --app-peach: #e9a982;
+  --app-paper: #fbfaf6;
+  --app-line: #e5e8df;
+}
+.stApp {
+  background: radial-gradient(ellipse at 8% 0%, #f3e9dc 0%, transparent 34%),
+              radial-gradient(ellipse at 95% 8%, #e5eee5 0%, transparent 31%),
+              #fbfaf6;
+  color: var(--app-ink);
+}
+[data-testid="stHeader"] { background: rgba(251,250,246,.82); }
+[data-testid="stSidebar"] {
+  background: linear-gradient(180deg, #edf2e9 0%, #f5eee5 100%);
+  border-right: 1px solid #e2e7dd;
+}
+[data-testid="stSidebar"] [data-testid="stMarkdownContainer"] p { color: #43584b; }
+[data-testid="stSidebar"] [data-testid="stRadio"] label {
+  border-radius: 10px; padding: 5px 9px;
+}
+h1, h2, h3, h4 { color: #2d4035 !important; letter-spacing: -.025em; }
+h1 { font-weight: 800 !important; }
+p, label, [data-testid="stCaptionContainer"] { color: var(--app-muted); }
+[data-testid="stMetric"] {
+  background: rgba(255,255,255,.82); border: 1px solid var(--app-line);
+  border-radius: 16px; padding: 16px 18px;
+  box-shadow: 0 5px 18px rgba(54,73,58,.045);
+}
+[data-testid="stMetricLabel"] { color: #68776d !important; }
+[data-testid="stMetricValue"] { color: #365b49 !important; font-weight: 750; }
+[data-testid="stVerticalBlockBorderWrapper"] { border-radius: 16px; }
+.stButton > button, .stDownloadButton > button,
+[data-testid="stFormSubmitButton"] > button {
+  border-radius: 11px; border: 1px solid #527b68;
+  background: #527b68; color: white; font-weight: 650;
+  padding: .55rem 1rem; transition: all .18s ease;
+}
+.stButton > button:hover, .stDownloadButton > button:hover,
+[data-testid="stFormSubmitButton"] > button:hover {
+  background: #3e6553; border-color: #3e6553; color: white;
+  transform: translateY(-1px);
+}
+.stButton > button[kind="secondary"] {
+  background: #fff; color: #426451; border-color: #cbd9ce;
+}
+[data-testid="stFileUploader"] section {
+  background: #fffefa; border: 1px dashed #a8bcae; border-radius: 14px;
+}
+[data-testid="stDataFrame"], [data-testid="stTable"] {
+  border: 1px solid var(--app-line); border-radius: 13px; overflow: hidden;
+}
+[data-testid="stAlert"] { border-radius: 12px; }
+hr { border-color: #e4e8df !important; }
+input, textarea, [data-baseweb="select"] > div { border-radius: 10px !important; }
+@media (max-width: 700px) { h1 { font-size: 1.8rem !important; } }
+</style>
+""", unsafe_allow_html=True)
 init_db()
 st.title("🔐 Digital Signature & Certificate Verification System")
 st.caption("Academic prototype | RSA-PSS + SHA-256 | Admin-managed employee key directory")
@@ -312,7 +377,7 @@ elif page == "Workflow":
     st.markdown("""
     <style>
     .wf-hero{padding:20px 22px;border:1px solid rgba(128,128,128,.28);border-radius:14px;
-      background:linear-gradient(120deg,rgba(50,90,150,.20),rgba(90,70,140,.10));margin-bottom:14px}
+      background:linear-gradient(120deg,#edf3e9,#f8e9dc);margin-bottom:14px}
     .wf-kicker{font-size:12px;letter-spacing:1.4px;text-transform:uppercase;opacity:.72}
     .wf-title{font-size:25px;font-weight:700;margin:5px 0 7px}
     .wf-sub{font-size:14px;opacity:.82}
