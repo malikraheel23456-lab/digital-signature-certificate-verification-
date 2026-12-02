@@ -58,4 +58,5 @@ pytest -v
 - `database.py`: SQLite employee registry, approvals and activity history.
 - `crypto_utils.py`: RSA key generation, RSA-PSS signing, verification and fingerprints.\n- `certificate_utils.py`: X.509 validity, key-match, direct issuer/root and optional CRL checks.
 - `reports.py`: PDF report.
-- `tests/test_crypto.py`: cryptographic and X.509 certificate tests.
+- `tests/test_crypto.py`: core RSA signing, verification, trust and document-hash tests.
+- `tests/test_certificate.py`: X.509 certificate validity, registered-key matching and issuer-validation tests.
