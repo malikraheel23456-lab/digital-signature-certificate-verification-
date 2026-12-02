@@ -306,277 +306,299 @@ elif page == "Activity History":
         st.info("No activity recorded yet.")
 
 elif page == "Backend & Complete Workflow":
-    st.subheader("🔐 Interactive Project Workflow & Crypto Testing Lab")
+    st.subheader("🔐 Guided Backend Workflow — Step by Step")
     st.write(
-        "Explore the complete journey of a document in this system, understand the role of each "
-        "cryptographic algorithm, and run a real signing/verification test inside this page."
+        "Is page par aap actual backend operations run kar sakti hain. Har step ka button real "
+        "cryptographic function ya SQLite database operation execute karta hai. Green status "
+        "sirf tab show hota hai jab operation waqai complete ho."
     )
 
-    st.markdown("### 1. How the complete project works")
-    st.caption("Follow the arrows from left to right. Each stage connects to the next stage.")
-    stages = [
-        ("1. Generate keys", "RSA-2048 creates a private key and a related public key."),
-        ("2. Register public key", "Admin stores the employee's public key, role and fingerprint."),
-        ("3. Sign document", "The signer uses their private key to create an RSA-PSS signature."),
-        ("4. Verify signature", "The verifier checks the signature using the registered public key."),
-        ("5. Check trust", "The app checks whether the public key belongs to an ACTIVE registered record."),
-        ("6. Approve", "Three approval stages are completed by active registered employees, signing the same document hash in sequence."),
-        ("7. Record & report", "SQLite stores activity/approval records; reports.py creates a PDF report.")
-    ]
-    flow_cols = st.columns(4)
-    for i, (heading, detail) in enumerate(stages):
-        with flow_cols[i % 4]:
-            with st.container(border=True):
-                st.markdown(f"**{heading}**")
-                st.caption(detail)
-        if i in (2, 5):
-            st.markdown("")
+    # Keep the guided workflow isolated from the production/demo keys on other pages.
+    workflow_defaults = {
+        "guided_private_key": None,
+        "guided_public_key": None,
+        "guided_key_fingerprint": None,
+        "guided_employee_id": None,
+        "guided_signed_document_hash": None,
+        "guided_signature": None,
+        "guided_verification": None,
+    }
+    for state_key, default_value in workflow_defaults.items():
+        if state_key not in st.session_state:
+            st.session_state[state_key] = default_value
 
-    st.markdown("#### Explore one workflow stage")
-    stage_names = [item[0] for item in stages]
-    chosen_stage = st.selectbox("Choose a stage to inspect", stage_names, key="workflow_stage_explorer")
-    stage_index = stage_names.index(chosen_stage)
-    st.info(stages[stage_index][1])
-    explanations = [
-        "The app calls generate_key_pair() from crypto_utils.py. The private key must remain secret. Only the public key is shared with the administrator.",
-        "The Admin Key Registry saves the employee name, role, public key, fingerprint and ACTIVE/REVOKED status in the employees table.",
-        "The app reads the exact uploaded file bytes and calls sign_document(). The private key creates a digital signature; the document itself is not encrypted.",
-        "The verifier supplies the original document, signature file and claimed signer. verify_signature() checks whether the signature matches those exact bytes and that public key.",
-        "evaluate_registered_trust() compares the public-key fingerprints and checks the employee key status. A valid signature alone does not prove a real-world identity.",
-        "Approval Workflow uses three generic stages. Any active registered employee can be selected for each stage; the app verifies the uploaded private key against that employee's registered public key.",
-        "database.py stores the activity and approval records in SQLite. reports.py creates a downloadable PDF verification report."
-    ]
-    st.write(explanations[stage_index])
+    def workflow_step(number, title, description, done):
+        icon = "✅" if done else "⬜"
+        with st.container(border=True):
+            st.markdown(f"**{icon} STEP {number} — {title}**")
+            st.caption(description)
+            st.caption("Status: COMPLETED" if done else "Status: WAITING")
 
-    st.markdown("### 2. Live system activity — evidence from the database")
-    live_rows = get_activities(limit=20)
-    if live_rows:
-        live_df = pd.DataFrame(live_rows)
-        st.dataframe(live_df[["timestamp", "action", "filename", "signature_status", "trust_status", "details"]],
-                     use_container_width=True, hide_index=True)
-        st.caption("These rows are actual recorded application events, not illustrative sample data.")
+    registered_people = get_employees(active_only=True)
+    key_ready = st.session_state.guided_public_key is not None
+    employee_ready = st.session_state.guided_employee_id is not None and any(
+        e["id"] == st.session_state.guided_employee_id for e in registered_people
+    )
+
+    # The uploaded document is used consistently for hashing, signing, verification and approvals.
+    st.markdown("### Select the document for this workflow")
+    workflow_doc = st.file_uploader(
+        "Upload one document (PDF, DOCX, TXT, or any file)",
+        key="guided_workflow_document"
+    )
+    if workflow_doc is not None:
+        current_doc_bytes = workflow_doc.getvalue()
+        current_doc_hash = document_sha256(current_doc_bytes)
+        st.write(f"**Selected file:** {workflow_doc.name}  ")
+        st.write("**Document SHA-256:**")
+        st.code(current_doc_hash)
+        if st.session_state.guided_signed_document_hash and current_doc_hash != st.session_state.guided_signed_document_hash:
+            st.warning("Document changed after signing. The previous signature will not verify against this new version.")
     else:
-        st.info("No activity has been recorded yet. Generate/register a key, sign a document or run verification to populate this section.")
+        current_doc_bytes = None
+        current_doc_hash = None
+        st.info("Start by uploading the document you want to sign and approve.")
 
-    st.markdown("### 3. X.509 certificate verification")
-    st.write(
-        "The Verify Document page can now inspect an uploaded X.509 signer certificate, "
-        "check its validity dates, compare its public key with the employee's registered key, "
-        "and verify a directly-issued root CA when supplied. An uploaded CRL is signature-checked "
-        "before checking whether the certificate serial number is revoked."
-    )
-    st.warning(
-        "This is a limited educational validator: it checks a direct issuer/root only, does not "
-        "build multi-level certificate paths, and does not query OCSP. If no CA or CRL is uploaded, "
-        "those checks are explicitly shown as NOT CHECKED."
-    )
-
-    st.markdown("### 4. Cryptographic algorithms used in this project")
-    algo_tabs = st.tabs(["RSA-2048", "SHA-256", "RSA-PSS"])
-    with algo_tabs[0]:
-        st.markdown("**Purpose: create a public/private key pair.**")
-        st.write(
-            "RSA is asymmetric (public-key) cryptography. The private key is used to sign; "
-            "the matching public key is used to verify. This project generates 2048-bit RSA keys."
-        )
-        st.code("RSA-2048 key generation\nPrivate key ──► kept secret; creates signature\nPublic key  ──► registered/shared; verifies signature", language="text")
-    with algo_tabs[1]:
-        st.markdown("**Purpose: create a fixed-length fingerprint of document content.**")
-        st.write(
-            "SHA-256 produces a 256-bit digest, normally shown as 64 hexadecimal characters. "
-            "Changing even one character changes the digest. Hashing is not encryption: the original "
-            "text cannot be recovered from the digest."
-        )
-        hash_sample = st.text_area(
-            "Try SHA-256: edit this sample text",
-            "This is my original document.",
-            key="interactive_sha256_text"
-        )
-        st.code(document_sha256(hash_sample.encode("utf-8")), language="text")
-        st.caption("Edit the text and watch the digest change.")
-    with algo_tabs[2]:
-        st.markdown("**Purpose: create and verify the digital signature.**")
-        st.write(
-            "RSA-PSS is the signature padding scheme used with RSA. This project combines RSA-PSS "
-            "with MGF1(SHA-256), SHA-256 and the maximum permitted PSS salt length. The signer signs "
-            "the document bytes; the verifier checks them with the matching public key."
-        )
-        st.code(
-            "Document bytes + Private RSA key\n"
-            "          │\n"
-            "          ▼\n"
-            "     RSA-PSS / SHA-256\n"
-            "          │\n"
-            "          ▼\n"
-            "     Digital signature\n\n"
-            "Original bytes + Signature + Public key\n"
-            "          │\n"
-            "          ▼\n"
-            "      VALID / INVALID",
-            language="text"
-        )
-
-    st.markdown("### 5. Run a real interactive signing and verification test")
-    st.warning(
-        "This is a temporary demonstration key generated inside the app session. "
-        "Do not upload confidential documents or use this demo key for real approvals."
-    )
-    demo_text = st.text_area(
-        "Enter the document text you want to test",
-        "Purchase Order #PO-1042\nAmount: PKR 250,000\nApproved for processing.",
-        height=130,
-        key="crypto_lab_document"
-    )
-    demo_bytes = demo_text.encode("utf-8")
-    st.write("**Current document SHA-256:**")
-    st.code(document_sha256(demo_bytes), language="text")
-
-    key_col, sign_col, verify_col = st.columns(3)
-    with key_col:
-        if st.button("① Generate demo RSA keys", type="primary", key="lab_generate_keys"):
-            try:
-                priv, pub, _, record = generate_key_pair("Interactive Demo Signer")
-                st.session_state["lab_private_key"] = priv
-                st.session_state["lab_public_key"] = pub
-                st.session_state["lab_key_fingerprint"] = record["fingerprint_sha256"]
-                st.session_state.pop("lab_signature", None)
-                st.session_state.pop("lab_verified", None)
-                st.success("Demo RSA-2048 key pair generated.")
-            except Exception as exc:
-                st.error(f"Key generation failed: {exc}")
-    with sign_col:
-        has_keys = "lab_private_key" in st.session_state and "lab_public_key" in st.session_state
-        if st.button("② Sign current document", disabled=not has_keys, key="lab_sign_document"):
-            try:
-                st.session_state["lab_signature"] = sign_document(
-                    demo_bytes, st.session_state["lab_private_key"]
-                )
-                st.session_state["lab_signed_hash"] = document_sha256(demo_bytes)
-                st.session_state.pop("lab_verified", None)
-                st.success("RSA-PSS signature created.")
-            except Exception as exc:
-                st.error(f"Signing failed: {exc}")
-    with verify_col:
-        has_signature = "lab_signature" in st.session_state
-        if st.button("③ Verify current document", disabled=not has_signature, key="lab_verify_document"):
-            try:
-                is_valid = verify_signature(
-                    demo_bytes,
-                    st.session_state["lab_signature"],
-                    st.session_state["lab_public_key"]
-                )
-                trust = evaluate_registered_trust(
-                    st.session_state["lab_public_key"],
-                    st.session_state["lab_public_key"],
-                    "ACTIVE"
-                )
-                st.session_state["lab_verified"] = {
-                    "valid": is_valid,
-                    "trusted": trust["trusted"],
-                    "tested_hash": document_sha256(demo_bytes)
-                }
-            except Exception as exc:
-                st.error(f"Verification failed: {exc}")
-
-    if "lab_key_fingerprint" in st.session_state:
-        st.markdown("**Demo public-key fingerprint**")
-        st.code(st.session_state["lab_key_fingerprint"])
-        st.caption("This fingerprint identifies the demo public key; it is not a certificate or identity proof.")
-
-    if "lab_signature" in st.session_state:
-        st.success("A digital signature is available for the document version that was signed.")
-        st.write("**Hash at signing time:**")
-        st.code(st.session_state.get("lab_signed_hash", ""))
-        st.download_button(
-            "Download demo signature (.sig)",
-            st.session_state["lab_signature"],
-            "interactive_demo.sig",
-            mime="application/octet-stream",
-            key="lab_download_signature"
-        )
-        if "lab_verified" in st.session_state:
-            result = st.session_state["lab_verified"]
-            r1, r2 = st.columns(2)
-            r1.metric("Signature check", "VALID" if result["valid"] else "INVALID")
-            r2.metric("Demo key status", "TRUSTED" if result["trusted"] else "NOT TRUSTED")
-            if result["valid"] and result["trusted"]:
-                st.success("The signature matches the current document and the demo public key is marked ACTIVE in this test.")
-            else:
-                st.error("The signature did not pass the current test. Check whether the document was edited after signing.")
-
-    st.markdown("#### Tamper test — change the document after signing")
-    st.write(
-        "This test verifies the original signature against altered text. It should fail because "
-        "the signature belongs to the exact document bytes that were signed."
-    )
-    tampered_text = st.text_area(
-        "Edit this text to simulate a changed document",
-        demo_text + "\nChanged after signing.",
-        height=110,
-        key="crypto_lab_tampered_document"
-    )
-    if st.button(
-        "Test signature against changed document",
-        disabled=("lab_signature" not in st.session_state),
-        key="lab_tamper_test"
-    ):
-        try:
-            tampered_valid = verify_signature(
-                tampered_text.encode("utf-8"),
-                st.session_state["lab_signature"],
-                st.session_state["lab_public_key"]
-            )
-            st.session_state["lab_tamper_result"] = tampered_valid
-        except Exception as exc:
-            st.error(f"Tamper test failed to run: {exc}")
-    if "lab_tamper_result" in st.session_state:
-        if st.session_state["lab_tamper_result"]:
-            st.error("Unexpected result: signature matched. Check that the changed text differs from the signed document.")
-        else:
-            st.success("Expected result: INVALID. The changed document does not match the original signature.")
-
-    st.markdown("### 6. Generic approval stages")
-    st.write("Approval has three stages. Any active employee registered in Admin Key Registry can be selected for each stage. Designations are shown in the employee directory and do not impose a Manager/HR/VC sequence.")
-    registered = get_employees(active_only=False)
-    active_registered = [e for e in registered if e["status"] == "ACTIVE"]
-    stage_cols = st.columns(3)
-    for stage_no, col in enumerate(stage_cols, start=1):
+    # Live progress overview
+    st.markdown("### Workflow progress")
+    progress_cols = st.columns(5)
+    progress_states = [
+        key_ready,
+        employee_ready,
+        st.session_state.guided_signature is not None,
+        st.session_state.guided_verification is True,
+        bool(current_doc_hash and len(get_approvals(current_doc_hash)) >= 3),
+    ]
+    progress_titles = ["Generate keys", "Register public key", "Sign document", "Verify signature", "3 approvals"]
+    for col, title, done in zip(progress_cols, progress_titles, progress_states):
         with col:
-            with st.container(border=True):
-                st.markdown(f"**Approval {stage_no}**")
-                st.caption("Any active registered employee may approve.")
-    if active_registered:
-        st.markdown("**Active registered employees:**")
-        st.dataframe(pd.DataFrame([{"Name": e["name"], "Designation": e["role"]} for e in active_registered]), use_container_width=True, hide_index=True)
+            col.metric(title, "Done" if done else "Pending")
+
+    st.divider()
+    st.markdown("### Step 1 — Generate RSA key pair")
+    st.write(
+        "Backend: `generate_key_pair()` creates an RSA-2048 private/public key pair. "
+        "The private key signs the document; the public key is used for verification."
+    )
+    if st.button("Step 1: Generate RSA-2048 keys", type="primary", key="guided_generate_keys"):
+        try:
+            priv_pem, pub_pem, _, key_record = generate_key_pair("Guided Workflow Signer")
+            st.session_state.guided_private_key = priv_pem
+            st.session_state.guided_public_key = pub_pem
+            st.session_state.guided_key_fingerprint = key_record["fingerprint_sha256"]
+            st.session_state.guided_employee_id = None
+            st.session_state.guided_signature = None
+            st.session_state.guided_signed_document_hash = None
+            st.session_state.guided_verification = None
+            st.success("Step 1 complete: RSA-2048 key pair generated by the backend.")
+            add_activity("WORKFLOW_KEYS_GENERATED", "Guided workflow", "CREATED", "PENDING",
+                         key_record["fingerprint_sha256"], "Guided workflow generated RSA-2048 key pair.")
+        except Exception as exc:
+            st.error(f"Key generation failed: {exc}")
+    if key_ready:
+        st.write("**Generated public-key fingerprint:**")
+        st.code(st.session_state.guided_key_fingerprint)
+        dl1, dl2 = st.columns(2)
+        dl1.download_button("Download private key (keep secret)", st.session_state.guided_private_key,
+                            "guided_private_key.pem", mime="application/x-pem-file",
+                            key="guided_private_download")
+        dl2.download_button("Download public key (for Admin registry)", st.session_state.guided_public_key,
+                            "guided_public_key.pem", mime="application/x-pem-file",
+                            key="guided_public_download")
+        st.warning("Private key secret rakhein. Isay kisi ke saath share ya GitHub par upload na karein.")
+
+    st.divider()
+    st.markdown("### Step 2 — Register the public key in SQLite")
+    st.write(
+        "Backend: `public_key_fingerprint()` fingerprint calculate karta hai aur "
+        "`register_employee()` employee record ko SQLite `employees` table mein save karta hai. "
+        "Registration sirf configured Admin password ke saath allowed hai."
+    )
+    admin_password = get_admin_password()
+    if not admin_password:
+        st.error("Admin password configured nahi hai. Streamlit Secrets mein ADMIN_PASSWORD set karein; registration ko bypass nahi kiya jayega.")
     else:
-        st.info("No active registered employees yet. Register keys in Admin Key Registry.")
+        admin_entry = st.text_input("Admin password to authorize registration", type="password", key="guided_admin_password")
+        signer_name = st.text_input("Employee / signer name", value="Guided Workflow Signer", key="guided_signer_name")
+        signer_role = st.text_input("Designation", value="Employee", key="guided_signer_role")
+        if st.button("Step 2: Register generated public key", disabled=not key_ready, key="guided_register_key"):
+            try:
+                if admin_entry != admin_password:
+                    raise ValueError("Incorrect Admin password.")
+                if not signer_name.strip() or not signer_role.strip():
+                    raise ValueError("Name and designation are required.")
+                fp = public_key_fingerprint(st.session_state.guided_public_key)
+                register_employee(signer_name.strip(), signer_role.strip(), st.session_state.guided_public_key, fp)
+                matched = [e for e in get_employees(active_only=True) if e["fingerprint"] == fp]
+                if not matched:
+                    raise RuntimeError("Key was saved but could not be found in the active registry.")
+                st.session_state.guided_employee_id = matched[0]["id"]
+                add_activity("WORKFLOW_KEY_REGISTERED", signer_name.strip(), "REGISTERED", "TRUSTED", fp,
+                             f"Guided workflow registered {signer_role.strip()} public key.")
+                st.success("Step 2 complete: public key saved in the SQLite employee registry.")
+            except Exception as exc:
+                st.error(f"Registration failed: {exc}")
+    if employee_ready:
+        person = next(e for e in registered_people if e["id"] == st.session_state.guided_employee_id)
+        st.success(f"Registered record: {person['name']} — {person['role']} ({person['status']})")
 
-    st.markdown("### 7. What is happening behind the screens?")
-    backend_rows = [
-        {"Component": "app.py", "What it does": "Displays pages, collects inputs and connects the workflow."},
-        {"Component": "crypto_utils.py", "What it does": "Generates RSA keys, hashes documents, signs and verifies signatures, checks key fingerprints."},
-        {"Component": "certificate_utils.py", "What it does": "Parses X.509 certificates; checks dates, registered-key match, direct CA signature and optional CRL."},
-        {"Component": "database.py", "What it does": "Stores registered public keys, approvals and activity history in SQLite."},
-        {"Component": "reports.py", "What it does": "Creates the downloadable PDF verification report."}
-    ]
-    st.dataframe(pd.DataFrame(backend_rows), use_container_width=True, hide_index=True)
+    st.divider()
+    st.markdown("### Step 3 — Sign the uploaded document")
+    st.write(
+        "Backend: `document_sha256()` calculates the document digest. `sign_document()` signs "
+        "the exact uploaded bytes using RSA-PSS with SHA-256. Document encrypt nahi hota; "
+        "signature integrity aur signer-key possession check karne ke liye hota hai."
+    )
+    sign_ready = current_doc_bytes is not None and key_ready and employee_ready
+    if st.button("Step 3: Sign document with generated private key", disabled=not sign_ready,
+                 type="primary", key="guided_sign_document"):
+        try:
+            sig = sign_document(current_doc_bytes, st.session_state.guided_private_key)
+            st.session_state.guided_signature = sig
+            st.session_state.guided_signed_document_hash = current_doc_hash
+            st.session_state.guided_verification = None
+            add_activity("WORKFLOW_SIGNED", workflow_doc.name, "SIGNED", "PENDING",
+                         st.session_state.guided_key_fingerprint,
+                         f"RSA-PSS signature created for SHA-256 {current_doc_hash}.")
+            st.success("Step 3 complete: digital signature generated for this exact document version.")
+        except Exception as exc:
+            st.error(f"Signing failed: {exc}")
+    if st.session_state.guided_signature is not None:
+        st.write("**Signature size:**", f"{len(st.session_state.guided_signature)} bytes")
+        st.download_button("Download generated signature (.sig)", st.session_state.guided_signature,
+                           "guided_document.sig", mime="application/octet-stream",
+                           key="guided_signature_download")
+        st.write("**Hash recorded at signing:**")
+        st.code(st.session_state.guided_signed_document_hash or "")
 
-    st.markdown("### 8. Understand the result")
-    st.success("VALID means the signature matches the exact document bytes and the public key used for verification.")
-    st.warning("INVALID means the signature does not match the document and key combination. The document may have changed, or the wrong signature/key may have been supplied.")
+    st.divider()
+    st.markdown("### Step 4 — Verify the digital signature")
+    st.write(
+        "Backend: `verify_signature()` uses the registered employee public key to verify the "
+        "signature against the current document bytes. `evaluate_registered_trust()` separately "
+        "checks that the employee key record is ACTIVE and matches."
+    )
+    verify_ready = (
+        current_doc_bytes is not None and st.session_state.guided_signature is not None
+        and employee_ready
+    )
+    if st.button("Step 4: Run signature + registered-key verification", disabled=not verify_ready,
+                 key="guided_verify_signature"):
+        try:
+            selected_person = next(e for e in get_employees(active_only=True)
+                                   if e["id"] == st.session_state.guided_employee_id)
+            signature_ok = verify_signature(current_doc_bytes, st.session_state.guided_signature,
+                                            selected_person["public_key_pem"])
+            trust_result = evaluate_registered_trust(selected_person["public_key_pem"],
+                                                     selected_person["public_key_pem"],
+                                                     selected_person["status"])
+            same_version = current_doc_hash == st.session_state.guided_signed_document_hash
+            overall_ok = signature_ok and trust_result["trusted"] and same_version
+            st.session_state.guided_verification = overall_ok
+            add_activity("WORKFLOW_VERIFIED", workflow_doc.name,
+                         "VALID" if signature_ok else "INVALID",
+                         "TRUSTED" if overall_ok else "NOT TRUSTED",
+                         selected_person["fingerprint"],
+                         "Guided workflow verification: " + ("PASS" if overall_ok else "FAIL") +
+                         f"; document hash {current_doc_hash}.")
+            if overall_ok:
+                st.success("Step 4 complete: signature VALID, registered key TRUSTED, document unchanged.")
+            else:
+                st.error("Verification failed. Document may have changed, signature may be invalid, or key may not be trusted.")
+        except Exception as exc:
+            st.error(f"Verification failed: {exc}")
+    if st.session_state.guided_verification is not None:
+        st.metric("Verification result", "PASS" if st.session_state.guided_verification else "FAIL")
+
+    st.divider()
+    st.markdown("### Step 5 — Complete the three approval stages")
+    st.write(
+        "Backend: each approver signs the same document bytes. The app verifies that uploaded "
+        "private key matches the selected active employee's registered public key before saving "
+        "the approval signature in SQLite. Existing project logic allows any active registered "
+        "employee at each stage; it does not enforce a fixed Manager → HR → VC role order."
+    )
+    if current_doc_hash:
+        approval_rows = get_approvals(current_doc_hash)
+        approval_count = len(approval_rows)
+        stage_cols = st.columns(3)
+        for idx, col in enumerate(stage_cols, start=1):
+            with col:
+                with st.container(border=True):
+                    st.markdown(f"**Approval {idx}**")
+                    st.success("Recorded" if idx <= approval_count else "Waiting")
+                    if idx <= approval_count:
+                        st.caption(f"{approval_rows[idx-1]['name']} — {approval_rows[idx-1]['role']}")
+        if approval_count >= 3:
+            st.success("All three approval records are saved for this document hash.")
+        elif not progress_states[3]:
+            st.info("Complete Step 4 successfully before recording approvals.")
+        elif not registered_people:
+            st.warning("No active registered approvers available.")
+        else:
+            st.caption(f"Next approval stage: {approval_count + 1} of 3")
+            approver_id = st.selectbox(
+                "Select approver", [e["id"] for e in registered_people],
+                format_func=lambda eid: next(f"{e['name']} — {e['role']}" for e in registered_people if e["id"] == eid),
+                key="guided_approver_select"
+            )
+            approver_private = st.file_uploader("Selected approver's private key (.pem)",
+                                                type=["pem"], key="guided_approver_private")
+            if st.button("Record next approval", disabled=approver_private is None,
+                         key="guided_record_approval"):
+                try:
+                    approver = next(e for e in registered_people if e["id"] == approver_id)
+                    approval_sig = sign_document(current_doc_bytes, approver_private.getvalue())
+                    if not verify_signature(current_doc_bytes, approval_sig, approver["public_key_pem"]):
+                        raise ValueError("Uploaded private key does not match this approver's registered public key.")
+                    # Re-check current count before insert to avoid displaying an incorrect stage.
+                    latest_approvals = get_approvals(current_doc_hash)
+                    if len(latest_approvals) >= 3:
+                        raise ValueError("All three approval stages are already recorded.")
+                    add_approval(current_doc_hash, approver["id"], approver["role"], approval_sig)
+                    add_activity("WORKFLOW_APPROVED", workflow_doc.name, "VALID", "TRUSTED",
+                                 approver["fingerprint"],
+                                 f"Approval {len(latest_approvals) + 1} recorded by {approver['name']}.")
+                    st.success(f"Approval {len(latest_approvals) + 1} successfully verified and saved in SQLite.")
+                    st.rerun()
+                except Exception as exc:
+                    st.error(f"Approval failed: {exc}")
+    else:
+        st.info("Upload a document above to enable the approval stages.")
+
+    st.divider()
+    st.markdown("### Step 6 — View actual backend records")
+    st.write("Yahan live SQLite database se records read hote hain — sample/demo rows nahi.")
+    live_activities = get_activities(limit=30)
+    if live_activities:
+        activity_df = pd.DataFrame(live_activities)
+        visible_columns = [c for c in ["timestamp", "action", "filename", "signature_status",
+                                       "trust_status", "fingerprint", "details"] if c in activity_df.columns]
+        st.dataframe(activity_df[visible_columns], use_container_width=True, hide_index=True)
+    else:
+        st.info("Abhi koi backend activity record nahi hui.")
+    with st.expander("Which backend file performs each operation?"):
+        backend_rows = [
+            {"Step": "Key generation", "Python file": "crypto_utils.py", "Function / table": "generate_key_pair()"},
+            {"Step": "Public-key fingerprint", "Python file": "crypto_utils.py", "Function / table": "public_key_fingerprint()"},
+            {"Step": "Employee registration", "Python file": "database.py", "Function / table": "register_employee() → employees"},
+            {"Step": "Document hash", "Python file": "crypto_utils.py", "Function / table": "document_sha256()"},
+            {"Step": "Digital signing", "Python file": "crypto_utils.py", "Function / table": "sign_document() — RSA-PSS / SHA-256"},
+            {"Step": "Signature verification", "Python file": "crypto_utils.py", "Function / table": "verify_signature()"},
+            {"Step": "Approval persistence", "Python file": "database.py", "Function / table": "add_approval() → approvals"},
+            {"Step": "Activity audit trail", "Python file": "database.py", "Function / table": "add_activity() → activity"},
+        ]
+        st.dataframe(pd.DataFrame(backend_rows), use_container_width=True, hide_index=True)
+
+    st.markdown("### Important: certificate checks")
     st.info(
-        "TRUSTED in the main application means the public key matches an ACTIVE key record in this app. "
-        "It does not independently prove a person's legal identity and is not an X.509 certificate check."
+        "X.509 certificate, trusted root CA aur optional CRL validation abhi Verify Document tab "
+        "mein hoti hai. Is guided workflow mein key-registry trust check run hota hai; dono trust "
+        "mechanisms ko same cheez na samjhein."
+    )
+    st.warning(
+        "Academic prototype only: private keys app process mein upload hoti hain; SQLite local "
+        "storage use karta hai; fixed organizational role order, multi-level certificate path "
+        "building aur OCSP implement nahi hain. Confidential ya legally binding documents use na karein."
     )
 
-    st.markdown("### 9. Important project limitations")
-    st.markdown(
-        "- This is an educational public-key registry, not a full Certificate Authority (CA) or X.509 certificate validation system.\n"
-        "- The administrator must verify an employee's identity independently before registering their public key.\n"
-        "- Private keys are uploaded to the app process for signing; never use real confidential documents in this public demo.\n"
-        "- SQLite is local storage. Streamlit hosting may not guarantee that local database files persist across resets or redeployments.\n"
-        "- Production use would require secure private-key custody, persistent database hosting, access controls, backups and a security review."
-    )
-
-st.divider()
-st.caption("Classroom prototype only. Do not use for confidential or legally binding documents. Private keys are uploaded to the app process for signing; use secure offline signing and a persistent managed database before real deployment.")
