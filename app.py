@@ -12,7 +12,6 @@ from crypto_utils import (
     public_key_fingerprint, document_sha256, evaluate_registered_trust
 )
 from reports import create_verification_pdf
-from certificate_utils import validate_x509_certificate
 
 st.set_page_config(page_title="SignSure | Digital Trust Platform",
                    page_icon="✦", layout="wide", initial_sidebar_state="expanded")
@@ -333,34 +332,21 @@ elif page == "Verify Document":
         employee = next(e for e in employees if e["id"] == employee_id)
         doc = st.file_uploader("Upload original document", key="verify_doc")
         sig = st.file_uploader("Upload .sig signature", key="verify_sig")
-        cert_file = st.file_uploader("Optional: signer X.509 certificate (.pem/.cer/.der)", type=["pem", "cer", "der"], key="verify_cert")
-        ca_file = st.file_uploader("If using X.509: trusted root CA certificate (.pem/.cer/.der)", type=["pem", "cer", "der"], key="verify_ca")
-        crl_file = st.file_uploader("Optional: issuer CRL (.pem/.crl)", type=["pem", "crl"], key="verify_crl")
-        st.caption("For a complete certificate result, provide the signer's certificate and its trusted root CA. CRL checking is optional and requires the CA file.")
         if st.button("Verify Document", type="primary", disabled=(doc is None or sig is None)):
             try:
                 pub = employee["public_key_pem"]
                 valid = verify_signature(doc.getvalue(), sig.getvalue(), pub)
                 trust = evaluate_registered_trust(pub, employee["public_key_pem"], employee["status"])
-                cert_checks = None
-                if cert_file is not None:
-                    cert_checks = validate_x509_certificate(
-                        cert_file.getvalue(), pub,
-                        ca_file.getvalue() if ca_file else None,
-                        crl_file.getvalue() if crl_file else None,
-                    )
                 status = "VALID" if valid else "INVALID"
-                trust_ok = bool(trust["trusted"]) and (
-                    cert_checks is None or cert_checks["overall_status"] == "PASS"
-                )
+                trust_ok = bool(trust["trusted"])
                 trust_status = "TRUSTED" if trust_ok else "NOT TRUSTED"
                 digest = document_sha256(doc.getvalue())
                 approvals = get_approvals(digest)
                 approval_summary = f"{len(approvals)} approval(s) recorded"
                 interpretation = (
-                    "Signature and registered-key checks passed; supplied X.509 checks also passed."
+                    "Digital signature and registered-key checks passed."
                     if valid and trust_ok else
-                    "One or more signature, registered-key or certificate checks failed or were incomplete. Do not accept this document as approved."
+                    "The digital signature or registered-key check failed. Do not accept this document as approved."
                 )
                 result = {
                     "filename": doc.name,
@@ -371,14 +357,6 @@ elif page == "Verify Document":
                     "employee_role": employee["role"],
                     "fingerprint": trust["fingerprint"],
                     "approval_summary": approval_summary,
-                    "certificate_status": cert_checks["overall_status"] if cert_checks else "NOT PROVIDED",
-                    "certificate_subject": cert_checks.get("certificate_subject", "") if cert_checks else "",
-                    "certificate_issuer": cert_checks.get("certificate_issuer", "") if cert_checks else "",
-                    "certificate_expiry": cert_checks.get("not_after", "") if cert_checks else "",
-                    "certificate_key_match": cert_checks.get("registered_key_status", "") if cert_checks else "",
-                    "certificate_issuer_check": cert_checks.get("issuer_status", "") if cert_checks else "",
-                    "certificate_revocation_check": cert_checks.get("revocation_status", "") if cert_checks else "",
-                    "certificate_fingerprint": cert_checks.get("certificate_fingerprint_sha256", "") if cert_checks else "",
                     "interpretation": interpretation
                 }
                 st.session_state["last_result"] = result
@@ -395,17 +373,6 @@ elif page == "Verify Document":
             st.write("**SHA-256 fingerprint:**")
             st.code(result["fingerprint"])
             st.info(result["interpretation"])
-            st.markdown("#### X.509 certificate checks")
-            cert_cols = st.columns(3)
-            cert_cols[0].metric("Certificate", result.get("certificate_status", "NOT PROVIDED"))
-            cert_cols[1].metric("Public-key match", result.get("certificate_key_match") or "NOT CHECKED")
-            cert_cols[2].metric("Issuer validation", result.get("certificate_issuer_check") or "NOT CHECKED")
-            if result.get("certificate_subject"):
-                st.write("**Subject:**", result["certificate_subject"])
-                st.write("**Issuer:**", result["certificate_issuer"])
-                st.write("**Valid until:**", result["certificate_expiry"])
-                st.write("**Revocation:**", result["certificate_revocation_check"])
-                st.caption("A missing CA means issuer validation is NOT CHECKED. A missing CRL means revocation is NOT CHECKED; this app does not perform OCSP.")
             st.download_button("Download verification PDF", create_verification_pdf(result),
                                "verification_report.pdf", mime="application/pdf")
 
@@ -468,7 +435,7 @@ elif page == "Activity History":
 
 elif page == "Workflow":
     st.subheader("Digital Signature Verification Workflow")
-    st.caption("Interactive cryptography laboratory | RSA-2048 • RSA-PSS • SHA-256 • X.509 • SQLite")
+    st.caption("Interactive cryptography laboratory | RSA-2048 • RSA-PSS • SHA-256 • SQLite")
 
     st.markdown("""
     <style>
@@ -526,11 +493,6 @@ elif page == "Workflow":
 
     with st.expander("Certificate and trust concepts", expanded=False):
         st.markdown("""
-        - **X.509 certificate:** A structured identity document that binds a subject to a public key and is signed by an issuer.
-        - **Certificate Authority (CA):** An issuer whose certificate is explicitly trusted by the verifier.
-        - **Certificate validity:** The current time must fall between the certificate's `notBefore` and `notAfter` dates.
-        - **CRL (Certificate Revocation List):** A CA-signed list used to check whether a certificate serial number has been revoked.
-        - **Key registry:** This project's SQLite employee directory is an application-managed trust list. It is not itself an X.509 CA or a complete Public Key Infrastructure (PKI).
         - **Important distinction:** A valid digital signature proves that the matching private key signed the document bytes. Identity trust depends on the registered key or a successfully validated certificate.
         """)
 
@@ -538,7 +500,7 @@ elif page == "Workflow":
         "guided_private_key": None, "guided_public_key": None,
         "guided_key_fingerprint": None, "guided_employee_id": None,
         "guided_signed_document_hash": None, "guided_signature": None,
-        "guided_verification": None, "guided_certificate_result": None,
+        "guided_verification": None,
     }
     for state_key, default_value in workflow_defaults.items():
         if state_key not in st.session_state:
@@ -572,11 +534,9 @@ elif page == "Workflow":
 
     approvals_now = get_approvals(current_doc_hash) if current_doc_hash else []
     progress_states = [key_ready, employee_ready, st.session_state.guided_signature is not None,
-                       st.session_state.guided_verification is True,
-                       st.session_state.guided_certificate_result is not None,
-                       len(approvals_now) >= 3]
-    progress_labels = ["Key pair", "Key registered", "Signed", "Verified", "Certificate", "Approvals"]
-    pcols = st.columns(6)
+                       st.session_state.guided_verification is True, len(approvals_now) >= 3]
+    progress_labels = ["Key pair", "Key registered", "Signed", "Verified", "Approvals"]
+    pcols = st.columns(5)
     for col, label, done in zip(pcols, progress_labels, progress_states):
         col.metric(label, "Complete" if done else "Pending")
 
@@ -594,7 +554,6 @@ elif page == "Workflow":
                 st.session_state.guided_signature = None
                 st.session_state.guided_signed_document_hash = None
                 st.session_state.guided_verification = None
-                st.session_state.guided_certificate_result = None
                 add_activity("WORKFLOW_KEYS_GENERATED", "Workflow", "CREATED", "PENDING",
                              key_record["fingerprint_sha256"], "RSA-2048 key pair generated.")
                 st.success("Step 1 completed. The RSA key pair was generated successfully.")
@@ -654,7 +613,6 @@ elif page == "Workflow":
                 st.session_state.guided_signature = sig
                 st.session_state.guided_signed_document_hash = current_doc_hash
                 st.session_state.guided_verification = None
-                st.session_state.guided_certificate_result = None
                 add_activity("WORKFLOW_SIGNED", workflow_doc.name, "SIGNED", "PENDING",
                              st.session_state.guided_key_fingerprint,
                              f"RSA-PSS/SHA-256 signature created for document digest {current_doc_hash}.")
@@ -699,40 +657,7 @@ elif page == "Workflow":
             st.metric("Signature verification", "PASS" if st.session_state.guided_verification else "FAIL")
 
     with st.container(border=True):
-        st.markdown("#### Step 5 — Validate an X.509 certificate (optional)")
-        st.write("**Backend:** `validate_x509_certificate()` in `certificate_utils.py`")
-        st.write("**Checks:** Certificate validity dates, subject and issuer details, public-key match with the registered signer, direct trusted-root signature, CA constraints, and optional CRL signature/freshness/revocation status.")
-        cert_upload = st.file_uploader("Signer certificate (.pem, .cer, .der)", type=["pem", "cer", "der"], key="guided_x509_cert")
-        ca_upload = st.file_uploader("Trusted root CA certificate (.pem, .cer, .der)", type=["pem", "cer", "der"], key="guided_x509_ca")
-        crl_upload = st.file_uploader("Certificate Revocation List (.pem, .crl) — optional", type=["pem", "crl"], key="guided_x509_crl")
-        cert_ready = cert_upload is not None and key_ready and employee_ready
-        if st.button("Run X.509 Certificate Validation", disabled=not cert_ready, key="guided_validate_x509"):
-            try:
-                person = next(e for e in get_employees(active_only=True) if e["id"] == st.session_state.guided_employee_id)
-                cert_result = validate_x509_certificate(
-                    cert_upload.getvalue(), person["public_key_pem"],
-                    ca_upload.getvalue() if ca_upload else None,
-                    crl_upload.getvalue() if crl_upload else None
-                )
-                st.session_state.guided_certificate_result = cert_result
-                add_activity("WORKFLOW_CERTIFICATE_CHECK", cert_upload.name,
-                             cert_result.get("overall_status", "CHECKED"),
-                             "TRUSTED" if cert_result.get("overall_status") == "PASS" else "NOT TRUSTED",
-                             person["fingerprint"], "X.509 certificate validation executed.")
-                if cert_result.get("overall_status") == "PASS":
-                    st.success("X.509 certificate validation passed.")
-                else:
-                    st.warning(f"X.509 result: {cert_result.get('overall_status', 'UNKNOWN')}. Review the individual checks below.")
-            except Exception as exc:
-                st.error(f"Certificate validation failed: {exc}")
-        cert_result = st.session_state.guided_certificate_result
-        if cert_result:
-            st.write("**Certificate validation result**")
-            st.json(cert_result)
-        st.caption("Scope limitation: this implementation checks a direct leaf-to-root relationship. It does not build multi-level certificate paths or query OCSP responders.")
-
-    with st.container(border=True):
-        st.markdown("#### Step 6 — Record document approvals")
+        st.markdown("#### Step 5 — Record document approvals")
         st.write("**Backend:** `add_approval()` in `database.py`; RSA-PSS signatures are checked before records are saved to the SQLite `approvals` table.")
         st.write("Each approver signs the same document bytes. The uploaded private key must match the selected active employee's registered public key.")
         if current_doc_hash:
@@ -792,7 +717,6 @@ elif page == "Workflow":
             {"Operation": "Employee key registration", "Module": "database.py", "Function": "register_employee() → employees"},
             {"Operation": "RSA-PSS signing", "Module": "crypto_utils.py", "Function": "sign_document()"},
             {"Operation": "RSA-PSS verification", "Module": "crypto_utils.py", "Function": "verify_signature()"},
-            {"Operation": "X.509 and CRL validation", "Module": "certificate_utils.py", "Function": "validate_x509_certificate()"},
             {"Operation": "Approval persistence", "Module": "database.py", "Function": "add_approval() → approvals"},
             {"Operation": "Audit trail", "Module": "database.py", "Function": "add_activity() → activity"},
         ]
