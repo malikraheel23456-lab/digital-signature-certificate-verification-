@@ -105,6 +105,59 @@ div[data-testid="stDataFrame"] {border:1px solid rgba(131,181,235,.24);}
 [data-testid="stAlert"] {background:rgba(16,43,80,.92);border:1px solid rgba(131,181,235,.3);}
 [data-testid="stAlert"] * {color:#cfe4fb!important;}
 .stProgress>div>div>div {background:#4b8bd0;}
+
+/* Strict monochrome-blue styling for Streamlit's native widgets */
+:root {color-scheme:dark;}
+html, body, [data-testid="stAppViewContainer"], [data-testid="stMain"] {
+ background:#061329!important; color:#d8eaff!important;
+}
+[data-testid="stAlert"], [data-testid="stAlert"] > div,
+[data-testid="stNotification"], [data-testid="stToast"] {
+ background:#102d55!important; border:1px solid #3975b8!important;
+}
+[data-testid="stAlert"] svg {fill:#8dbcf0!important;color:#8dbcf0!important;}
+.stTextInput input, .stTextArea textarea, .stNumberInput input,
+[data-baseweb="input"] input, [data-baseweb="textarea"] textarea {
+ background:#0b2040!important;color:#dcecff!important;
+ border:1px solid #3975b8!important; caret-color:#dcecff!important;
+}
+[data-baseweb="select"] > div, [data-baseweb="select"] [role="combobox"] {
+ background:#0b2040!important;color:#dcecff!important;
+ border-color:#3975b8!important;
+}
+[data-baseweb="popover"], [data-baseweb="menu"],
+[data-baseweb="listbox"], [role="listbox"], [role="option"] {
+ background:#102d55!important;color:#dcecff!important;
+}
+[role="option"]:hover, [aria-selected="true"] {background:#1b4d83!important;color:#e5f1ff!important;}
+[data-testid="stDataFrame"], [data-testid="stTable"],
+[data-testid="stDataFrame"] > div, [data-testid="stTable"] > div {
+ background:#0b2040!important;color:#dcecff!important;border-color:#28588d!important;
+}
+[data-testid="stDataFrame"] iframe {background:#0b2040!important;filter:invert(0)!important;}
+table, thead, tbody, tr, th, td {background:#0d2850!important;color:#dcecff!important;border-color:#28588d!important;}
+[data-testid="stFileUploader"], [data-testid="stFileUploaderDropzone"],
+[data-testid="stFileUploaderDropzone"] section {
+ background:#0b2040!important;color:#dcecff!important;border-color:#3975b8!important;
+}
+[data-testid="stFileUploader"] button {background:#17477c!important;color:#e5f1ff!important;border-color:#5b91ca!important;}
+[data-testid="stCheckbox"] label, [data-testid="stRadio"] label,
+[data-testid="stToggle"] label {color:#cfe4fb!important;}
+[data-testid="stExpander"] summary, [data-testid="stForm"],
+[data-testid="stVerticalBlockBorderWrapper"] > div {
+ background-color:#0b2040!important;border-color:#28588d!important;
+}
+[data-testid="stMetric"] {background:linear-gradient(145deg,#123665,#0a1d39)!important;}
+[data-testid="stSidebar"] {background:linear-gradient(180deg,#102d55,#07162e)!important;}
+[data-testid="stSidebar"] [role="radiogroup"] label {background:#102d55!important;color:#dcecff!important;}
+[data-testid="stSidebar"] [role="radiogroup"] label[data-checked="true"] {background:#1b4d83!important;border-color:#75a9df!important;}
+.stButton>button, .stDownloadButton>button, [data-testid="stFormSubmitButton"]>button {
+ background:linear-gradient(120deg,#17477c,#2864a5)!important;color:#e5f1ff!important;border-color:#5b91ca!important;
+}
+[data-testid="stStatusWidget"] {background:#102d55!important;color:#dcecff!important;}
+.wf-hero {background:linear-gradient(120deg,#102d55,#17477c)!important;border-color:#3975b8!important;}
+.wf-card {background:#0d2850!important;border-color:#3975b8!important;color:#dcecff!important;}
+.wf-node {background:#123665!important;border-color:#3975b8!important;color:#dcecff!important;}
 @media(max-width:700px) {
  .block-container {padding:1.1rem 1rem 2rem;}
  .app-hero {padding:21px 19px;}
@@ -416,17 +469,17 @@ elif page == "Workflow":
 
     st.markdown("""
     <style>
-    .wf-hero{padding:20px 22px;border:1px solid rgba(128,128,128,.28);border-radius:14px;
-      background:linear-gradient(120deg,rgba(50,90,150,.20),rgba(90,70,140,.10));margin-bottom:14px}
+    .wf-hero{padding:20px 22px;border:1px solid rgba(91,145,202,.55);border-radius:14px;
+      background:linear-gradient(120deg,rgba(18,54,101,.95),rgba(27,77,131,.92));margin-bottom:14px}
     .wf-kicker{font-size:12px;letter-spacing:1.4px;text-transform:uppercase;opacity:.72}
     .wf-title{font-size:25px;font-weight:700;margin:5px 0 7px}
     .wf-sub{font-size:14px;opacity:.82}
-    .wf-card{border:1px solid rgba(128,128,128,.28);border-radius:12px;padding:14px 15px;height:100%;}
+    .wf-card{border:1px solid rgba(91,145,202,.45);border-radius:12px;padding:14px 15px;height:100%;background:#0d2850;color:#dcecff;}
     .wf-num{font-size:12px;letter-spacing:1px;opacity:.7}
     .wf-card h4{font-size:16px;margin:5px 0 7px}
     .wf-card p{font-size:13px;opacity:.82;margin:0}
     .wf-flow{display:flex;flex-wrap:wrap;gap:7px;align-items:center;margin:10px 0 16px}
-    .wf-node{padding:8px 11px;border:1px solid rgba(128,128,128,.35);border-radius:9px;font-size:12px;font-weight:600}
+    .wf-node{padding:8px 11px;border:1px solid rgba(91,145,202,.55);border-radius:9px;font-size:12px;font-weight:600;background:#123665;color:#dcecff}
     .wf-arrow{opacity:.6;font-weight:700}
     </style>
     <div class="wf-hero">
