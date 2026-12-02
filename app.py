@@ -16,9 +16,108 @@ from certificate_utils import validate_x509_certificate
 
 st.set_page_config(page_title="Digital Signature & Certificate Verification",
                    page_icon="🔐", layout="wide")
+
+st.markdown("""
+<style>
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap');
+:root { --ink:#eaf2ff; --muted:#9eb0c8; --teal:#42dfc2; --blue:#62a8ff; --panel:#101d30; }
+.stApp {
+  background:
+    radial-gradient(ellipse at 12% 0%, rgba(34,117,153,.20), transparent 34%),
+    radial-gradient(ellipse at 90% 12%, rgba(91,74,174,.18), transparent 30%),
+    #080f1c;
+  color:var(--ink);
+  font-family:'DM Sans',sans-serif;
+}
+[data-testid="stHeader"] { background:rgba(8,15,28,.72); }
+.block-container { max-width:1380px; padding-top:2rem; padding-bottom:3rem; }
+h1,h2,h3,h4 { font-family:'Space Grotesk',sans-serif !important; letter-spacing:-.025em; }
+h1 { font-size:2.25rem !important; font-weight:700 !important; }
+h2 { font-weight:650 !important; }
+p, label, .stCaption { color:#c0cde0; }
+[data-testid="stSidebar"] {
+  background:linear-gradient(180deg,#101d30 0%,#0b1525 100%);
+  border-right:1px solid rgba(137,177,220,.14);
+}
+[data-testid="stSidebar"] > div { padding-top:1.3rem; }
+[data-testid="stSidebar"] [data-testid="stRadio"] > div { gap:.42rem; }
+[data-testid="stSidebar"] [role="radiogroup"] label {
+  background:rgba(255,255,255,.025); border:1px solid rgba(155,185,220,.10);
+  border-radius:11px; padding:.55rem .75rem; transition:all .18s ease;
+}
+[data-testid="stSidebar"] [role="radiogroup"] label:hover {
+  background:rgba(66,223,194,.09); border-color:rgba(66,223,194,.38);
+}
+[data-testid="stMetric"] {
+  background:linear-gradient(145deg,rgba(21,39,62,.96),rgba(13,25,42,.96));
+  border:1px solid rgba(127,173,220,.17); padding:17px 18px;
+  border-radius:16px; box-shadow:0 12px 30px rgba(0,0,0,.13);
+}
+[data-testid="stMetricLabel"] { color:#a9bdd5; }
+[data-testid="stMetricValue"] { color:#f2f7ff; font-family:'Space Grotesk',sans-serif; }
+div[data-testid="stForm"], div[data-testid="stExpander"], div[data-testid="stDataFrame"],
+div[data-testid="stFileUploader"], div[data-testid="stAlert"] {
+  border-radius:14px;
+}
+div[data-testid="stExpander"], div[data-testid="stForm"] {
+  background:rgba(16,29,48,.72); border:1px solid rgba(127,173,220,.16);
+}
+div[data-testid="stFileUploader"] section {
+  background:rgba(17,34,55,.62); border:1px dashed rgba(98,168,255,.42);
+  border-radius:13px;
+}
+.stButton > button, .stDownloadButton > button, [data-testid="stFormSubmitButton"] > button {
+  border-radius:11px; border:1px solid rgba(66,223,194,.36);
+  background:linear-gradient(110deg,#1c9d91,#287fc0);
+  color:white; font-weight:700; padding:.55rem 1rem;
+  transition:transform .16s ease, filter .16s ease;
+}
+.stButton > button:hover, .stDownloadButton > button:hover,
+[data-testid="stFormSubmitButton"] > button:hover {
+  transform:translateY(-1px); filter:brightness(1.12); color:white;
+}
+.stTextInput input, .stSelectbox [data-baseweb="select"],
+.stTextArea textarea, .stNumberInput input {
+  background:#0d1a2b !important; border-color:rgba(127,173,220,.25) !important;
+  border-radius:10px !important;
+}
+hr { border-color:rgba(137,177,220,.16) !important; }
+div[data-testid="stDataFrame"] { border:1px solid rgba(127,173,220,.16); }
+.app-hero {
+  position:relative; overflow:hidden; padding:27px 30px; margin:0 0 23px;
+  border-radius:20px; border:1px solid rgba(96,190,211,.26);
+  background:linear-gradient(115deg,rgba(18,57,78,.96),rgba(25,34,68,.94) 62%,rgba(40,34,83,.90));
+  box-shadow:0 20px 55px rgba(0,0,0,.22);
+}
+.app-hero:after {
+  content:""; position:absolute; width:240px; height:240px; right:-65px; top:-115px;
+  border:1px solid rgba(66,223,194,.22); border-radius:50%;
+  box-shadow:0 0 0 24px rgba(66,223,194,.035),0 0 0 48px rgba(66,223,194,.025);
+}
+.app-kicker { color:#6ce8d0; text-transform:uppercase; letter-spacing:.17em; font-size:.72rem; font-weight:800; }
+.app-hero-title { color:#f4f8ff; font:700 clamp(1.65rem,3vw,2.35rem) 'Space Grotesk',sans-serif; margin:.45rem 0 .55rem; }
+.app-hero-copy { color:#bdcce0; max-width:780px; font-size:.98rem; line-height:1.65; }
+.app-pills { display:flex; flex-wrap:wrap; gap:8px; margin-top:16px; }
+.app-pill { padding:6px 11px; border-radius:30px; color:#d8fff7; background:rgba(66,223,194,.10); border:1px solid rgba(66,223,194,.24); font-size:.76rem; font-weight:600; }
+@media(max-width:700px) {
+ .block-container { padding:1.1rem 1rem 2rem; }
+ .app-hero { padding:21px 19px; }
+ h1 { font-size:1.75rem !important; }
+}
+</style>
+<div class="app-hero">
+  <div class="app-kicker">Cybersecurity • Public Key Cryptography</div>
+  <div class="app-hero-title">Digital Signature &amp; Certificate Verification</div>
+  <div class="app-hero-copy">A practical verification workspace for document signatures, registered signer keys, X.509 certificate checks and multi-stage approvals.</div>
+  <div class="app-pills">
+    <span class="app-pill">RSA-2048</span><span class="app-pill">RSA-PSS</span>
+    <span class="app-pill">SHA-256</span><span class="app-pill">X.509 / PKI</span>
+    <span class="app-pill">SQLite Audit History</span>
+  </div>
+</div>
+""", unsafe_allow_html=True)
 init_db()
-st.title("🔐 Digital Signature & Certificate Verification System")
-st.caption("Academic prototype | RSA-PSS + SHA-256 | Admin-managed employee key directory")
+st.markdown("**Verification workspace**  ·  Academic security prototype  ·  Admin-managed signer directory")
 
 with st.expander("Important security note"):
     st.write(
