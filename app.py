@@ -16,9 +16,105 @@ from certificate_utils import validate_x509_certificate
 
 st.set_page_config(page_title="Digital Signature & Certificate Verification",
                    page_icon="🔐", layout="wide")
+
+# Application-wide visual theme. Styling only: backend logic and workflows remain unchanged.
+st.markdown("""
+<style>
+:root {
+  --navy: #101a32; --panel: #1b2946; --panel2: #243653;
+  --purple: #8b78df; --purple-soft: #b9aaff; --teal: #35b9aa;
+  --gold: #e7b968; --ink: #edf2ff; --muted: #b9c6dc;
+}
+.stApp {
+  background: radial-gradient(ellipse at 8% 0%, rgba(105,83,180,.22), transparent 34%),
+              radial-gradient(ellipse at 95% 8%, rgba(36,158,151,.15), transparent 30%),
+              linear-gradient(145deg, #0d172c 0%, #121f38 52%, #142a3d 100%);
+  color: var(--ink);
+}
+[data-testid="stHeader"] { background: rgba(13,23,44,.82); }
+[data-testid="stToolbar"] { right: 1rem; }
+.block-container { padding-top: 1.7rem; padding-bottom: 3rem; max-width: 1440px; }
+/* Sidebar */
+section[data-testid="stSidebar"] {
+  background: linear-gradient(180deg, #172541 0%, #202b4b 55%, #173b49 100%);
+  border-right: 1px solid rgba(173,160,255,.25);
+}
+section[data-testid="stSidebar"] * { color: #edf2ff; }
+section[data-testid="stSidebar"] [data-testid="stRadio"] label {
+  border-radius: 10px; padding: 7px 10px; margin: 3px 0;
+}
+section[data-testid="stSidebar"] [data-testid="stRadio"] label:hover {
+  background: rgba(139,120,223,.20);
+}
+/* Hero */
+.app-hero {
+  position: relative; overflow: hidden; padding: 27px 30px; margin: 0 0 24px;
+  border-radius: 20px; border: 1px solid rgba(185,170,255,.42);
+  background: linear-gradient(115deg, rgba(75,61,135,.94), rgba(35,91,111,.92) 65%, rgba(25,67,82,.96));
+  box-shadow: 0 14px 35px rgba(0,0,0,.22);
+}
+.app-hero:after { content:""; position:absolute; width:230px; height:230px; right:-65px; top:-105px;
+  border:1px solid rgba(255,255,255,.16); border-radius:50%; box-shadow:0 0 0 24px rgba(255,255,255,.035),0 0 0 50px rgba(255,255,255,.025); }
+.app-kicker { color:#d7fff7; font-size:11px; letter-spacing:2px; text-transform:uppercase; font-weight:800; }
+.app-hero h1 { color:#fff!important; font-size:clamp(25px,3vw,36px)!important; margin:7px 0 8px!important; line-height:1.2!important; }
+.app-hero p { color:#e0eaff!important; margin:0!important; font-size:14px; }
+/* Section hierarchy */
+h1,h2,h3,h4,p,li,label,.stMarkdown { color:var(--ink); }
+h2 { padding:12px 16px!important; margin:1.35rem 0 .9rem!important; border-radius:11px;
+  background:linear-gradient(90deg,rgba(139,120,223,.25),rgba(139,120,223,.04))!important;
+  border-left:5px solid var(--purple)!important; color:#f4efff!important; }
+h3 { padding:9px 13px!important; border-radius:9px; color:#cafff4!important;
+  background:linear-gradient(90deg,rgba(53,185,170,.19),transparent)!important;
+  border-left:4px solid var(--teal)!important; }
+h4 { color:#ffdda0!important; }
+/* Metrics stand out as individual cards */
+div[data-testid="stMetric"] { background:linear-gradient(145deg,#263653,#1b2c49);
+  border:1px solid rgba(139,120,223,.52); border-bottom:3px solid var(--teal);
+  border-radius:15px; padding:15px 17px; box-shadow:0 7px 18px rgba(0,0,0,.16); }
+div[data-testid="stMetricLabel"] p { color:#c9d5ed!important; font-weight:650; }
+div[data-testid="stMetricValue"] { color:#fff!important; }
+/* Forms, cards, expanders and alerts */
+div[data-testid="stForm"], div[data-testid="stExpander"] {
+  background:linear-gradient(145deg,rgba(37,54,83,.94),rgba(27,47,68,.96))!important;
+  border:1px solid rgba(113,143,178,.48)!important; border-radius:14px!important;
+}
+div[data-testid="stExpander"] summary, div[data-testid="stExpander"] summary p { color:#f1edff!important; font-weight:650; }
+div[data-testid="stAlert"] { background:#263956!important; border:1px solid #718bb2!important;
+  border-radius:12px!important; color:#edf2ff!important; }
+div[data-testid="stAlert"] p, div[data-testid="stAlert"] span { color:#edf2ff!important; }
+/* Inputs and uploaders */
+[data-baseweb="input"]>div, [data-baseweb="select"]>div, [data-baseweb="textarea"]>div {
+  background:#172943!important; border:1px solid #617b9e!important; border-radius:9px!important; }
+input, textarea { color:#f4f7ff!important; -webkit-text-fill-color:#f4f7ff!important; }
+[data-baseweb="select"] *, [data-baseweb="input"] *, [data-baseweb="textarea"] * { color:#edf2ff!important; }
+[data-testid="stFileUploader"] section { background:rgba(38,57,86,.72)!important;
+  border:1px dashed #8297c0!important; border-radius:12px!important; }
+[data-testid="stFileUploader"] section * { color:#eaf0ff!important; }
+/* Buttons */
+.stButton>button, .stDownloadButton>button, [data-testid="stFormSubmitButton"]>button {
+  color:#fff!important; background:linear-gradient(110deg,#6554b5,#287f91)!important;
+  border:1px solid rgba(196,185,255,.58)!important; border-radius:10px!important;
+  font-weight:700!important; min-height:42px; box-shadow:0 5px 14px rgba(27,20,66,.25); }
+.stButton>button:hover, .stDownloadButton>button:hover { border-color:#8be0d4!important;
+  filter:brightness(1.12); transform:translateY(-1px); }
+/* Tables: dark surface and readable headers */
+[data-testid="stDataFrame"], [data-testid="stTable"] { background:#172943!important;
+  border:1px solid #637ba0!important; border-radius:12px!important; overflow:hidden; }
+[data-testid="stTable"] table { background:#1d304d!important; color:#edf2ff!important; }
+[data-testid="stTable"] th { background:#51447e!important; color:#fff!important; }
+[data-testid="stTable"] td { background:#1d304d!important; color:#edf2ff!important; }
+code { background:#302b53!important; color:#ffe0a4!important; border:1px solid #7265a6;
+  border-radius:5px; padding:2px 5px; }
+hr { border-color:rgba(151,169,204,.28)!important; }
+@media(max-width:700px) { .block-container{padding:1rem .9rem 2rem;} .app-hero{padding:21px 19px;} }
+</style>
+<div class="app-hero">
+  <div class="app-kicker">Secure • Verify • Trust</div>
+  <h1>🔐 Digital Signature &amp; Certificate Verification System</h1>
+  <p>Academic prototype &nbsp;|&nbsp; RSA-PSS + SHA-256 &nbsp;|&nbsp; Admin-managed employee key directory</p>
+</div>
+""", unsafe_allow_html=True)
 init_db()
-st.title("🔐 Digital Signature & Certificate Verification System")
-st.caption("Academic prototype | RSA-PSS + SHA-256 | Admin-managed employee key directory")
 
 with st.expander("Important security note"):
     st.write(
