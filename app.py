@@ -12,6 +12,7 @@ from crypto_utils import (
     public_key_fingerprint, document_sha256, evaluate_registered_trust
 )
 from reports import create_verification_pdf
+from certificate_utils import validate_x509_certificate
 
 st.set_page_config(page_title="Digital Signature & Certificate Verification",
                    page_icon="🔐", layout="wide")
@@ -171,20 +172,34 @@ elif page == "Verify Document":
         employee = next(e for e in employees if e["id"] == employee_id)
         doc = st.file_uploader("Upload original document", key="verify_doc")
         sig = st.file_uploader("Upload .sig signature", key="verify_sig")
+        cert_file = st.file_uploader("Optional: signer X.509 certificate (.pem/.cer/.der)", type=["pem", "cer", "der"], key="verify_cert")
+        ca_file = st.file_uploader("If using X.509: trusted root CA certificate (.pem/.cer/.der)", type=["pem", "cer", "der"], key="verify_ca")
+        crl_file = st.file_uploader("Optional: issuer CRL (.pem/.crl)", type=["pem", "crl"], key="verify_crl")
+        st.caption("For a complete certificate result, provide the signer's certificate and its trusted root CA. CRL checking is optional and requires the CA file.")
         if st.button("Verify Document", type="primary", disabled=(doc is None or sig is None)):
             try:
                 pub = employee["public_key_pem"]
                 valid = verify_signature(doc.getvalue(), sig.getvalue(), pub)
                 trust = evaluate_registered_trust(pub, employee["public_key_pem"], employee["status"])
+                cert_checks = None
+                if cert_file is not None:
+                    cert_checks = validate_x509_certificate(
+                        cert_file.getvalue(), pub,
+                        ca_file.getvalue() if ca_file else None,
+                        crl_file.getvalue() if crl_file else None,
+                    )
                 status = "VALID" if valid else "INVALID"
-                trust_status = "TRUSTED" if trust["trusted"] else "NOT TRUSTED"
+                trust_ok = bool(trust["trusted"]) and (
+                    cert_checks is None or cert_checks["overall_status"] == "PASS"
+                )
+                trust_status = "TRUSTED" if trust_ok else "NOT TRUSTED"
                 digest = document_sha256(doc.getvalue())
                 approvals = get_approvals(digest)
                 approval_summary = f"{len(approvals)} approval(s) recorded"
                 interpretation = (
-                    "The signature is valid and the public key belongs to an active employee record."
-                    if valid and trust["trusted"] else
-                    "The signature or registered-key trust check failed. Do not accept this document as approved."
+                    "Signature and registered-key checks passed; supplied X.509 checks also passed."
+                    if valid and trust_ok else
+                    "One or more signature, registered-key or certificate checks failed or were incomplete. Do not accept this document as approved."
                 )
                 result = {
                     "filename": doc.name,
@@ -195,6 +210,14 @@ elif page == "Verify Document":
                     "employee_role": employee["role"],
                     "fingerprint": trust["fingerprint"],
                     "approval_summary": approval_summary,
+                    "certificate_status": cert_checks["overall_status"] if cert_checks else "NOT PROVIDED",
+                    "certificate_subject": cert_checks.get("certificate_subject", "") if cert_checks else "",
+                    "certificate_issuer": cert_checks.get("certificate_issuer", "") if cert_checks else "",
+                    "certificate_expiry": cert_checks.get("not_after", "") if cert_checks else "",
+                    "certificate_key_match": cert_checks.get("registered_key_status", "") if cert_checks else "",
+                    "certificate_issuer_check": cert_checks.get("issuer_status", "") if cert_checks else "",
+                    "certificate_revocation_check": cert_checks.get("revocation_status", "") if cert_checks else "",
+                    "certificate_fingerprint": cert_checks.get("certificate_fingerprint_sha256", "") if cert_checks else "",
                     "interpretation": interpretation
                 }
                 st.session_state["last_result"] = result
@@ -211,6 +234,17 @@ elif page == "Verify Document":
             st.write("**SHA-256 fingerprint:**")
             st.code(result["fingerprint"])
             st.info(result["interpretation"])
+            st.markdown("#### X.509 certificate checks")
+            cert_cols = st.columns(3)
+            cert_cols[0].metric("Certificate", result.get("certificate_status", "NOT PROVIDED"))
+            cert_cols[1].metric("Public-key match", result.get("certificate_key_match") or "NOT CHECKED")
+            cert_cols[2].metric("Issuer validation", result.get("certificate_issuer_check") or "NOT CHECKED")
+            if result.get("certificate_subject"):
+                st.write("**Subject:**", result["certificate_subject"])
+                st.write("**Issuer:**", result["certificate_issuer"])
+                st.write("**Valid until:**", result["certificate_expiry"])
+                st.write("**Revocation:**", result["certificate_revocation_check"])
+                st.caption("A missing CA means issuer validation is NOT CHECKED. A missing CRL means revocation is NOT CHECKED; this app does not perform OCSP.")
             st.download_button("Download verification PDF", create_verification_pdf(result),
                                "verification_report.pdf", mime="application/pdf")
 
@@ -314,7 +348,30 @@ elif page == "Backend & Complete Workflow":
     ]
     st.write(explanations[stage_index])
 
-    st.markdown("### 2. Cryptographic algorithms used in this project")
+    st.markdown("### 2. Live system activity — evidence from the database")
+    live_rows = get_activities(limit=20)
+    if live_rows:
+        live_df = pd.DataFrame(live_rows)
+        st.dataframe(live_df[["timestamp", "action", "filename", "signature_status", "trust_status", "details"]],
+                     use_container_width=True, hide_index=True)
+        st.caption("These rows are actual recorded application events, not illustrative sample data.")
+    else:
+        st.info("No activity has been recorded yet. Generate/register a key, sign a document or run verification to populate this section.")
+
+    st.markdown("### 3. X.509 certificate verification")
+    st.write(
+        "The Verify Document page can now inspect an uploaded X.509 signer certificate, "
+        "check its validity dates, compare its public key with the employee's registered key, "
+        "and verify a directly-issued root CA when supplied. An uploaded CRL is signature-checked "
+        "before checking whether the certificate serial number is revoked."
+    )
+    st.warning(
+        "This is a limited educational validator: it checks a direct issuer/root only, does not "
+        "build multi-level certificate paths, and does not query OCSP. If no CA or CRL is uploaded, "
+        "those checks are explicitly shown as NOT CHECKED."
+    )
+
+    st.markdown("### 4. Cryptographic algorithms used in this project")
     algo_tabs = st.tabs(["RSA-2048", "SHA-256", "RSA-PSS"])
     with algo_tabs[0]:
         st.markdown("**Purpose: create a public/private key pair.**")
@@ -359,7 +416,7 @@ elif page == "Backend & Complete Workflow":
             language="text"
         )
 
-    st.markdown("### 3. Run a real interactive signing and verification test")
+    st.markdown("### 5. Run a real interactive signing and verification test")
     st.warning(
         "This is a temporary demonstration key generated inside the app session. "
         "Do not upload confidential documents or use this demo key for real approvals."
@@ -478,7 +535,7 @@ elif page == "Backend & Complete Workflow":
         else:
             st.success("Expected result: INVALID. The changed document does not match the original signature.")
 
-    st.markdown("### 4. Generic approval stages")
+    st.markdown("### 6. Generic approval stages")
     st.write("Approval has three stages. Any active employee registered in Admin Key Registry can be selected for each stage. Designations are shown in the employee directory and do not impose a Manager/HR/VC sequence.")
     registered = get_employees(active_only=False)
     active_registered = [e for e in registered if e["status"] == "ACTIVE"]
@@ -494,16 +551,17 @@ elif page == "Backend & Complete Workflow":
     else:
         st.info("No active registered employees yet. Register keys in Admin Key Registry.")
 
-    st.markdown("### 5. What is happening behind the screens?")
+    st.markdown("### 7. What is happening behind the screens?")
     backend_rows = [
         {"Component": "app.py", "What it does": "Displays pages, collects inputs and connects the workflow."},
         {"Component": "crypto_utils.py", "What it does": "Generates RSA keys, hashes documents, signs and verifies signatures, checks key fingerprints."},
+        {"Component": "certificate_utils.py", "What it does": "Parses X.509 certificates; checks dates, registered-key match, direct CA signature and optional CRL."},
         {"Component": "database.py", "What it does": "Stores registered public keys, approvals and activity history in SQLite."},
         {"Component": "reports.py", "What it does": "Creates the downloadable PDF verification report."}
     ]
     st.dataframe(pd.DataFrame(backend_rows), use_container_width=True, hide_index=True)
 
-    st.markdown("### 6. Understand the result")
+    st.markdown("### 8. Understand the result")
     st.success("VALID means the signature matches the exact document bytes and the public key used for verification.")
     st.warning("INVALID means the signature does not match the document and key combination. The document may have changed, or the wrong signature/key may have been supplied.")
     st.info(
@@ -511,7 +569,7 @@ elif page == "Backend & Complete Workflow":
         "It does not independently prove a person's legal identity and is not an X.509 certificate check."
     )
 
-    st.markdown("### 7. Important project limitations")
+    st.markdown("### 9. Important project limitations")
     st.markdown(
         "- This is an educational public-key registry, not a full Certificate Authority (CA) or X.509 certificate validation system.\n"
         "- The administrator must verify an employee's identity independently before registering their public key.\n"

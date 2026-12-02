@@ -1,0 +1,17 @@
+flowchart TD
+    A[Admin verifies employee identity offline] --> B[Register employee public key and role]
+    C[Employee generates RSA-2048 key pair] --> D[Employee keeps private key secret]
+    C --> E[Submit public key to Admin]
+    E --> B
+    F[Signer signs exact document bytes with RSA-PSS and SHA-256] --> G[Document plus .sig]
+    G --> H[Verifier selects registered employee]
+    H --> I[Verify RSA-PSS signature]
+    I --> J{Signature valid?}
+    J -- No --> K[Reject document]
+    J -- Yes --> L[Optional X.509 certificate inspection]
+    L --> M[Check certificate dates and registered-key match]
+    M --> N[Optional direct root CA signature validation]
+    N --> O[Optional CRL signature and revocation check]
+    O --> P[Record result, activity and PDF report]
+    B --> Q[Three-stage approval records]
+    Q --> P

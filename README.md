@@ -4,12 +4,19 @@
 - Admin-managed employee public-key registry.
 - Verification uses the public key registered for the selected employee, rather than trusting a JSON file uploaded by the verifier.
 - Key status can be ACTIVE or REVOKED.
-- Manager → HR → VC sequential approval demonstration.
-- PDF report includes signer, role, registered-key trust and approval summary.
+- Three approval records can be created by active registered employees; roles are labels and do not enforce a fixed Manager → HR → VC order.
+- PDF report includes signer, role, registered-key trust, approval summary and any supplied X.509 checks.
 - Existing RSA-2048, RSA-PSS and SHA-256 signing/verification are retained.
 
+## X.509 certificate checks
+- `certificate_utils.py` parses PEM/DER X.509 certificates.
+- It checks the certificate validity window and whether its public key matches the selected employee's registered public key.
+- If a trusted self-signed root CA certificate is supplied, it verifies a direct leaf-to-root issuer signature and CA BasicConstraints.
+- If a matching CRL is supplied with the CA certificate, it verifies the CRL signature/freshness and checks the certificate serial number.
+- Missing CA/CRL inputs are reported as `NOT CHECKED`; without issuer validation or CRL revocation checking, the overall certificate result remains `INCOMPLETE`, never a full pass.
+
 ## Important limitation
-This is still an educational prototype. SQLite is used for demonstration; Streamlit-hosted local files may not be persistent across restarts/redeployments. It is not a production PKI, certificate authority, identity proofing service, or legally binding approval system. The admin must verify employee identity outside the app before registering a key. For real use, use managed authentication, a persistent protected database, encrypted/offline private-key custody, audit controls and an organizational CA/PKI.
+This is still an educational prototype. SQLite is used for demonstration; Streamlit-hosted local files may not be persistent across restarts/redeployments. It is not a production PKI, certificate authority, identity proofing service, or legally binding approval system. Certificate validation currently supports a direct issuer/root only; it does not build multi-level certificate paths or perform online OCSP checks. The admin must verify employee identity outside the app before registering a key. For real use, use managed authentication, a persistent protected database, encrypted/offline private-key custody, audit controls and an organizational CA/PKI.
 
 ## Install (Windows)
 ```powershell
@@ -38,7 +45,7 @@ streamlit run app.py
 3. Admin checks the person's identity separately, then registers their public key and role in Admin Key Registry.
 4. Signer signs the document using their private key.
 5. Verifier selects the claimed signer and uploads the document plus `.sig`. The app checks the signature using the registered public key.
-6. For staged approval, upload the same unchanged document in Approval Workflow. Manager signs first, then HR, then VC. Each stage must use a private key matching that employee's registered public key.
+6. For staged approval, upload the same unchanged document in Approval Workflow. Each approval must use a private key matching the selected active employee's registered public key. The app currently allows any active registered employee at each stage.
 7. Any document edit changes its hash and invalidates signatures made over the original bytes.
 
 ## Tests
@@ -49,6 +56,6 @@ pytest -v
 ## Files
 - `app.py`: Streamlit interface and workflows.
 - `database.py`: SQLite employee registry, approvals and activity history.
-- `crypto_utils.py`: RSA key generation, RSA-PSS signing, verification and fingerprints.
+- `crypto_utils.py`: RSA key generation, RSA-PSS signing, verification and fingerprints.\n- `certificate_utils.py`: X.509 validity, key-match, direct issuer/root and optional CRL checks.
 - `reports.py`: PDF report.
-- `tests/test_crypto.py`: cryptographic tests.
+- `tests/test_crypto.py`: cryptographic and X.509 certificate tests.

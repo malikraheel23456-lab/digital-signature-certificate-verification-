@@ -27,7 +27,15 @@ def create_verification_pdf(result):
         ["Employee role", result.get("employee_role", "Not available")],
         ["Registered key trust", result.get("trust_status", "NOT CHECKED")],
         ["SHA-256 public-key fingerprint", result.get("fingerprint", "")],
-        ["Approval workflow", result.get("approval_summary", "Not checked")]
+        ["Approval workflow", result.get("approval_summary", "Not checked")],
+        ["X.509 certificate status", result.get("certificate_status", "NOT PROVIDED")],
+        ["Certificate subject", result.get("certificate_subject", "")],
+        ["Certificate issuer", result.get("certificate_issuer", "")],
+        ["Certificate expiry", result.get("certificate_expiry", "")],
+        ["Certificate key match", result.get("certificate_key_match", "")],
+        ["Issuer validation", result.get("certificate_issuer_check", "")],
+        ["Revocation check", result.get("certificate_revocation_check", "")],
+        ["Certificate SHA-256 fingerprint", result.get("certificate_fingerprint", "")]
     ]
     table = Table(rows, colWidths=[55*mm, 110*mm], repeatRows=1)
     table.setStyle(TableStyle([
