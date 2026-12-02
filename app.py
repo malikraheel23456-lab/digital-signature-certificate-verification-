@@ -14,76 +14,51 @@ from crypto_utils import (
 from reports import create_verification_pdf
 from certificate_utils import validate_x509_certificate
 
-st.set_page_config(page_title="Digital Signature & Certificate Verification",
-                   page_icon="🔐", layout="wide")
+st.set_page_config(page_title="SignSure | Digital Trust Platform",
+                   page_icon="✦", layout="wide", initial_sidebar_state="expanded")
 
-# Presentation-ready visual theme (UI only; application logic is unchanged).
+# Presentation-focused visual theme. Styling only: cryptography, database calls,
+# page navigation, and application workflows below remain unchanged.
 st.markdown("""
 <style>
-:root {
-  --app-ink: #29352f;
-  --app-muted: #68756d;
-  --app-green: #527b68;
-  --app-green-dark: #3e6553;
-  --app-peach: #e9a982;
-  --app-paper: #fbfaf6;
-  --app-line: #e5e8df;
-}
-.stApp {
-  background: radial-gradient(ellipse at 8% 0%, #f3e9dc 0%, transparent 34%),
-              radial-gradient(ellipse at 95% 8%, #e5eee5 0%, transparent 31%),
-              #fbfaf6;
-  color: var(--app-ink);
-}
-[data-testid="stHeader"] { background: rgba(251,250,246,.82); }
-[data-testid="stSidebar"] {
-  background: linear-gradient(180deg, #edf2e9 0%, #f5eee5 100%);
-  border-right: 1px solid #e2e7dd;
-}
-[data-testid="stSidebar"] [data-testid="stMarkdownContainer"] p { color: #43584b; }
-[data-testid="stSidebar"] [data-testid="stRadio"] label {
-  border-radius: 10px; padding: 5px 9px;
-}
-h1, h2, h3, h4 { color: #2d4035 !important; letter-spacing: -.025em; }
-h1 { font-weight: 800 !important; }
-p, label, [data-testid="stCaptionContainer"] { color: var(--app-muted); }
-[data-testid="stMetric"] {
-  background: rgba(255,255,255,.82); border: 1px solid var(--app-line);
-  border-radius: 16px; padding: 16px 18px;
-  box-shadow: 0 5px 18px rgba(54,73,58,.045);
-}
-[data-testid="stMetricLabel"] { color: #68776d !important; }
-[data-testid="stMetricValue"] { color: #365b49 !important; font-weight: 750; }
-[data-testid="stVerticalBlockBorderWrapper"] { border-radius: 16px; }
-.stButton > button, .stDownloadButton > button,
-[data-testid="stFormSubmitButton"] > button {
-  border-radius: 11px; border: 1px solid #527b68;
-  background: #527b68; color: white; font-weight: 650;
-  padding: .55rem 1rem; transition: all .18s ease;
-}
-.stButton > button:hover, .stDownloadButton > button:hover,
-[data-testid="stFormSubmitButton"] > button:hover {
-  background: #3e6553; border-color: #3e6553; color: white;
-  transform: translateY(-1px);
-}
-.stButton > button[kind="secondary"] {
-  background: #fff; color: #426451; border-color: #cbd9ce;
-}
-[data-testid="stFileUploader"] section {
-  background: #fffefa; border: 1px dashed #a8bcae; border-radius: 14px;
-}
-[data-testid="stDataFrame"], [data-testid="stTable"] {
-  border: 1px solid var(--app-line); border-radius: 13px; overflow: hidden;
-}
-[data-testid="stAlert"] { border-radius: 12px; }
-hr { border-color: #e4e8df !important; }
-input, textarea, [data-baseweb="select"] > div { border-radius: 10px !important; }
-@media (max-width: 700px) { h1 { font-size: 1.8rem !important; } }
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@500;600;700;800&display=swap');
+:root { --ink:#29283a; --muted:#777487; --plum:#7256a5; --paper:#fffdf9; }
+html, body, [class*="css"] { font-family:'DM Sans',sans-serif; }
+.stApp { background:radial-gradient(ellipse at 8% 0%,rgba(255,218,197,.58),transparent 31%),radial-gradient(ellipse at 96% 8%,rgba(220,241,230,.72),transparent 30%),linear-gradient(135deg,#fbf7f1 0%,#f8f5fb 52%,#f3f8f4 100%); color:var(--ink); }
+[data-testid="stHeader"] { background:rgba(255,253,249,.78); }
+.block-container { max-width:1440px; padding-top:2rem; padding-bottom:3rem; }
+[data-testid="stSidebar"] { background:linear-gradient(180deg,#f4eee8 0%,#edf5ef 100%); border-right:1px solid rgba(114,86,165,.10); }
+[data-testid="stSidebar"] > div:first-child { padding-top:1.5rem; }
+[data-testid="stSidebar"] [data-testid="stMarkdownContainer"] p { color:#5d596a; font-weight:600; }
+[data-testid="stSidebar"] [role="radiogroup"] label { background:rgba(255,255,255,.55); border:1px solid rgba(114,86,165,.08); padding:.62rem .8rem; border-radius:12px; margin:5px 0; transition:all .18s ease; }
+[data-testid="stSidebar"] [role="radiogroup"] label:hover { background:#fff; border-color:#d9c9ee; }
+[data-testid="stSidebar"] [role="radiogroup"] label:has(input:checked) { background:#7256a5; color:white; border-color:#7256a5; box-shadow:0 5px 14px rgba(114,86,165,.18); }
+.brand-strip { display:flex; align-items:center; gap:14px; padding:20px 24px; border:1px solid rgba(114,86,165,.13); border-radius:22px; background:linear-gradient(110deg,rgba(255,255,255,.96),rgba(255,247,239,.94) 55%,rgba(239,249,242,.96)); box-shadow:0 12px 35px rgba(68,54,83,.055); margin-bottom:25px; }
+.brand-mark { width:52px; height:52px; display:grid; place-items:center; flex:none; border-radius:17px; color:white; font-size:25px; background:linear-gradient(145deg,#8d70bb,#6e9f8b); box-shadow:0 7px 18px rgba(114,86,165,.22); }
+.brand-title { font-family:'Manrope',sans-serif; font-size:clamp(21px,2.6vw,30px); font-weight:800; letter-spacing:-1.1px; color:#302b3d; line-height:1.18; }
+.brand-sub { color:#777487; font-size:13px; margin-top:5px; }
+h1,h2,h3,h4 { font-family:'Manrope',sans-serif !important; color:#302b3d !important; letter-spacing:-.55px; }
+p,label { color:#595668; }
+[data-testid="stMetric"] { background:rgba(255,255,255,.86); border:1px solid #eee7e2; padding:17px 18px; border-radius:17px; box-shadow:0 7px 22px rgba(65,54,78,.045); }
+[data-testid="stMetricLabel"] { color:#777487 !important; font-weight:600; }
+[data-testid="stMetricValue"] { color:#624a88 !important; font-family:'Manrope',sans-serif; }
+div[data-testid="stForm"],div[data-testid="stVerticalBlockBorderWrapper"] { background:rgba(255,255,255,.68); border:1px solid #eee8e3; border-radius:18px; padding:12px 14px; }
+.stButton>button,.stDownloadButton>button,button[kind="primary"] { border-radius:11px; border:1px solid #7256a5; font-weight:700; min-height:2.65rem; transition:all .18s ease; }
+.stButton>button[kind="primary"],button[kind="primary"] { color:#fff; background:linear-gradient(110deg,#8062ae,#6e9c88); border:0; box-shadow:0 6px 15px rgba(114,86,165,.16); }
+.stButton>button:hover,.stDownloadButton>button:hover { border-color:#8b70b4; color:#5c438d; transform:translateY(-1px); }
+.stTextInput input,.stTextArea textarea,.stSelectbox div[data-baseweb="select"] { border-radius:11px !important; border-color:#e8e0e8 !important; background:rgba(255,255,255,.9) !important; }
+[data-testid="stFileUploader"] { background:rgba(255,255,255,.55); border:1px dashed #d8c9df; border-radius:14px; padding:8px; }
+[data-testid="stAlert"] { border-radius:13px; }
+[data-testid="stDataFrame"],[data-testid="stTable"] { border:1px solid #eee8e3; border-radius:14px; overflow:hidden; }
+hr { border-color:#e9e1e7 !important; }
+.stTabs [data-baseweb="tab"] { background:#fff; border-radius:10px 10px 0 0; padding:10px 16px; }
+footer { visibility:hidden; }
+@media(max-width:760px) { .block-container { padding:1rem 1rem 2rem; } .brand-strip { padding:16px; } }
 </style>
+<div class="brand-strip"><div class="brand-mark">✦</div><div><div class="brand-title">SignSure <span style="font-weight:500;color:#8b789f">| Digital Trust Platform</span></div><div class="brand-sub">Secure document signing · Identity-aware verification · Certificate checks</div></div></div>
 """, unsafe_allow_html=True)
+
 init_db()
-st.title("🔐 Digital Signature & Certificate Verification System")
-st.caption("Academic prototype | RSA-PSS + SHA-256 | Admin-managed employee key directory")
 
 with st.expander("Important security note"):
     st.write(
@@ -377,7 +352,7 @@ elif page == "Workflow":
     st.markdown("""
     <style>
     .wf-hero{padding:20px 22px;border:1px solid rgba(128,128,128,.28);border-radius:14px;
-      background:linear-gradient(120deg,#edf3e9,#f8e9dc);margin-bottom:14px}
+      background:linear-gradient(120deg,rgba(255,224,205,.72),rgba(224,242,230,.78),rgba(239,230,250,.70));margin-bottom:14px}
     .wf-kicker{font-size:12px;letter-spacing:1.4px;text-transform:uppercase;opacity:.72}
     .wf-title{font-size:25px;font-weight:700;margin:5px 0 7px}
     .wf-sub{font-size:14px;opacity:.82}
