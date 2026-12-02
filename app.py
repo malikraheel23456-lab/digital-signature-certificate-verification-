@@ -16,112 +16,9 @@ from certificate_utils import validate_x509_certificate
 
 st.set_page_config(page_title="Digital Signature & Certificate Verification",
                    page_icon="🔐", layout="wide")
-
-st.markdown("""
-<style>
-@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap');
-:root{color-scheme:dark;--ink:#eaf0ff;--muted:#b9c5df;--panel:#17233e;--panel2:#202f50;--line:#3b4c70;--violet:#8b75e8;--teal:#35c6b0;--coral:#ff8d78;--gold:#f4c66a;--green:#62d6a4;}
-.stApp,[data-testid="stAppViewContainer"],[data-testid="stMain"]{background:radial-gradient(ellipse at 8% 0%,#29345f 0,transparent 35%),radial-gradient(ellipse at 95% 12%,#174b56 0,transparent 30%),linear-gradient(140deg,#10182c,#151d35 58%,#102b38)!important;color:var(--ink);font-family:'DM Sans',sans-serif;}
-[data-testid="stHeader"]{background:rgba(16,24,44,.92);}
-.block-container{max-width:1380px;padding-top:2rem;padding-bottom:3rem;}
-h1,h2,h3,h4{font-family:'Space Grotesk',sans-serif!important;letter-spacing:-.025em;color:#f1efff!important;}
-h1{font-size:2.25rem!important;font-weight:700!important;}h2,h3{font-weight:700!important;}
-p,label,.stCaption,[data-testid="stMarkdownContainer"]{color:var(--muted);}
-[data-testid="stSidebar"]{background:linear-gradient(180deg,#202747,#14263a 62%,#12363b)!important;border-right:1px solid #465274;}
-[data-testid="stSidebar"]>div{padding-top:1.3rem;}
-[data-testid="stSidebar"] [data-testid="stRadio"]>div{gap:.48rem;}
-[data-testid="stSidebar"] [role="radiogroup"] label{background:linear-gradient(110deg,#293554,#1c3a48)!important;border:1px solid #465777!important;border-radius:12px;padding:.58rem .78rem;transition:all .18s ease;}
-[data-testid="stSidebar"] [role="radiogroup"] label:hover{background:linear-gradient(110deg,#51447e,#205d63)!important;border-color:#8b75e8!important;}
-[data-testid="stSidebar"] [role="radiogroup"] label[data-checked="true"]{background:linear-gradient(110deg,#6655ad,#167d7a)!important;border:1px solid #72d5c5!important;}
-[data-testid="stMetric"]{background:linear-gradient(145deg,#28365a,#1a4650)!important;border:1px solid #53658a;padding:17px 18px;border-radius:16px;box-shadow:0 12px 30px rgba(0,0,0,.2);}
-[data-testid="stMetricLabel"]{color:#9ee5d8!important;}[data-testid="stMetricValue"]{color:#fff1d4!important;font-family:'Space Grotesk',sans-serif;}
-div[data-testid="stForm"],div[data-testid="stExpander"],div[data-testid="stDataFrame"],div[data-testid="stFileUploader"],div[data-testid="stAlert"]{border-radius:14px;}
-div[data-testid="stExpander"],div[data-testid="stForm"]{background:linear-gradient(145deg,#202d4b,#193b45)!important;border:1px solid #465c79!important;}
-div[data-testid="stFileUploader"] section{background:linear-gradient(130deg,#203552,#214b50)!important;border:1px dashed #69c9bd!important;border-radius:13px;}
-.stButton>button,.stDownloadButton>button,[data-testid="stFormSubmitButton"]>button{border-radius:11px;border:1px solid #9b8ce8!important;background:linear-gradient(115deg,#6957b6,#267f83)!important;color:#fff!important;font-weight:700;padding:.58rem 1rem;transition:transform .16s ease,filter .16s ease;}
-.stButton>button:hover,.stDownloadButton>button:hover,[data-testid="stFormSubmitButton"]>button:hover{transform:translateY(-1px);filter:brightness(1.16);}
-.stTextInput input,.stSelectbox [data-baseweb="select"],.stTextArea textarea,.stNumberInput input,[data-baseweb="input"] input,[data-baseweb="textarea"] textarea{background:#172943!important;color:#f2f5ff!important;border:1px solid #55708b!important;border-radius:10px!important;caret-color:#f2f5ff;}
-[data-baseweb="select"]>div,[data-baseweb="select"] [role="combobox"]{background:#172943!important;color:#f2f5ff!important;border-color:#55708b!important;}
-[data-baseweb="popover"],[data-baseweb="menu"],[data-baseweb="listbox"],[role="listbox"],[role="option"]{background:#202f50!important;color:#eef3ff!important;}
-[role="option"]:hover,[aria-selected="true"]{background:#51447e!important;color:#fff!important;}
-hr{border-color:#435675!important;}
-.app-hero{position:relative;overflow:hidden;padding:30px 32px;margin:0 0 23px;border-radius:21px;border:1px solid #7168a9;background:linear-gradient(112deg,#443d78 0%,#285b70 58%,#24665e 100%);box-shadow:0 20px 55px rgba(0,0,0,.28);}
-.app-hero:after{content:"";position:absolute;width:240px;height:240px;right:-65px;top:-115px;border:1px solid rgba(255,255,255,.28);border-radius:50%;box-shadow:0 0 0 24px rgba(255,255,255,.06),0 0 0 48px rgba(255,255,255,.035);}
-.app-kicker{color:#bcece2;text-transform:uppercase;letter-spacing:.17em;font-size:.72rem;font-weight:800;}
-.app-hero-title{color:#fff4df;font:700 clamp(1.65rem,3vw,2.35rem) 'Space Grotesk',sans-serif;margin:.45rem 0 .55rem;}
-.app-hero-copy{color:#e0e9ff;max-width:780px;font-size:.98rem;line-height:1.65;}
-.app-pills{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px;}
-.app-pill{padding:6px 11px;border-radius:30px;color:#fff0d2;background:rgba(20,35,58,.36);border:1px solid rgba(255,255,255,.3);font-size:.76rem;font-weight:700;}
-[data-testid="stAlert"]{background:#263956!important;border:1px solid #61799a!important;border-radius:12px!important;}
-[data-testid="stAlert"] *{color:#edf3ff!important;}
-[data-testid="stAlert"] [data-testid="stAlertContentSuccess"]{background:#17483f!important;}
-[data-testid="stToast"]{background:#263956!important;color:#fff!important;}
-[data-testid="stDataFrame"],[data-testid="stTable"]{background:#172943!important;border:1px solid #526985!important;border-radius:12px;}
-[data-testid="stDataFrame"] iframe{background:#172943!important;}
-table,thead,tbody,tr,th,td{background:#203653!important;color:#edf3ff!important;border-color:#506887!important;}
-th{background:#34466b!important;color:#d9d2ff!important;}
-[data-testid="stFileUploader"],[data-testid="stFileUploaderDropzone"],[data-testid="stFileUploaderDropzone"] section{background:#1c3b4a!important;color:#eaf5ff!important;border-color:#55b9aa!important;}
-[data-testid="stFileUploader"] button{background:#6554a8!important;color:#fff!important;border-color:#9b8ce8!important;}
-[data-testid="stCheckbox"] label,[data-testid="stRadio"] label,[data-testid="stToggle"] label{color:#dce8f5!important;}
-[data-testid="stStatusWidget"]{background:#263956!important;color:#edf3ff!important;}
-/* High-contrast notices across every page */
-[data-testid="stAlert"]{background:#263956!important;border:1px solid #7185a8!important;border-radius:12px!important;color:#edf3ff!important;}
-[data-testid="stAlert"]>div,[data-testid="stAlert"] [data-testid*="AlertContent"]{background:transparent!important;color:#edf3ff!important;}
-[data-testid="stAlert"] p,[data-testid="stAlert"] span,[data-testid="stAlert"] label,[data-testid="stAlert"] [data-testid="stMarkdownContainer"]{color:#edf3ff!important;opacity:1!important;}
-[data-testid="stAlert"] svg{fill:#dce8ff!important;color:#dce8ff!important;}
-[data-testid="stAlert"]:has([data-testid*="warning"]),[data-testid="stAlert"]:has([data-testid*="Warning"]){background:#51432e!important;border-color:#b99558!important;}
-[data-testid="stAlert"]:has([data-testid*="success"]),[data-testid="stAlert"]:has([data-testid*="Success"]){background:#204b46!important;border-color:#55a995!important;}
-[data-testid="stAlert"]:has([data-testid*="error"]),[data-testid="stAlert"]:has([data-testid*="Error"]){background:#513542!important;border-color:#b87991!important;}
-[data-testid="stAlert"]:has([data-testid*="info"]),[data-testid="stAlert"]:has([data-testid*="Info"]){background:#263956!important;border-color:#7185a8!important;}
-/* Expander headings and form surfaces */
-div[data-testid="stExpander"]{background:linear-gradient(145deg,#202d4b,#193b45)!important;border:1px solid #526985!important;border-radius:13px!important;}
-div[data-testid="stExpander"] details,div[data-testid="stExpander"] summary,div[data-testid="stExpander"] summary:hover{background:transparent!important;color:#f1efff!important;}
-div[data-testid="stExpander"] summary p,div[data-testid="stExpander"] summary span{color:#f1efff!important;font-weight:700!important;}
-/* Input adornments, including password visibility button */
-[data-baseweb="input"]>div,[data-baseweb="base-input"]{background:#172943!important;border-color:#55708b!important;}
-[data-baseweb="input"] button,[data-baseweb="base-input"] button{background:#29415f!important;color:#edf3ff!important;border-color:#55708b!important;}
-[data-baseweb="input"] button svg{fill:#edf3ff!important;color:#edf3ff!important;}
-/* Streamlit's dataframe canvas theme */
-:root{--gdg-bg-cell:#203653;--gdg-bg-cell-medium:#263e5c;--gdg-bg-header:#34466b;--gdg-bg-header-hovered:#405780;--gdg-text-dark:#edf3ff;--gdg-text-medium:#d5e0f2;--gdg-text-light:#c1cfe4;--gdg-border-color:#506887;--gdg-header-font-style:600 13px 'DM Sans',sans-serif;}
-[data-testid="stDataFrame"],[data-testid="stTable"]{background:#172943!important;color:#edf3ff!important;border:1px solid #526985!important;border-radius:12px!important;}
-[data-testid="stDataFrame"] iframe{background:#172943!important;color:#edf3ff!important;}
-.stProgress>div>div>div{background:linear-gradient(90deg,#8b75e8,#35c6b0)!important;}
-.wf-hero{background:linear-gradient(120deg,#443d78,#24665e)!important;border-color:#8175b8!important;}
-.wf-card{background:linear-gradient(145deg,#293653,#1b4650)!important;border:1px solid #58728a!important;border-radius:13px;color:#edf3ff!important;}
-.wf-node{background:#3b426b!important;border:1px solid #7d78bd!important;border-radius:9px;color:#fff!important;}
-
-/* Clear visual hierarchy: section headings and content panels are distinct */
-h2{background:linear-gradient(100deg,rgba(139,117,232,.24),rgba(53,198,176,.10))!important;border-left:5px solid #a18cf5!important;border-bottom:1px solid rgba(139,117,232,.45)!important;border-radius:10px!important;padding:12px 16px!important;margin:1.15rem 0 .85rem!important;color:#f5f0ff!important;}
-h3{background:linear-gradient(100deg,rgba(53,198,176,.19),rgba(40,91,112,.12))!important;border-left:4px solid #35c6b0!important;border-radius:8px!important;padding:9px 13px!important;color:#c9fff2!important;margin-top:1rem!important;}
-h4{color:#ffd995!important;border-bottom:1px solid rgba(244,198,106,.4)!important;padding-bottom:6px!important;}
-[data-testid="stMarkdownContainer"] code,code{background:#342d59!important;color:#f7d8a6!important;border:1px solid #7465a8!important;border-radius:5px!important;padding:2px 5px!important;}
-/* Dark table theme across every tab (Streamlit dataframe canvas uses its own theme). */
-[data-testid="stDataFrame"]{background:#172943!important;border:1px solid #8b75e8!important;border-radius:12px!important;overflow:hidden!important;}
-[data-testid="stDataFrame"] [data-testid="stDataFrameResizable"]{background:#172943!important;}
-[data-testid="stTable"] table{background:#203653!important;color:#edf3ff!important;}
-[data-testid="stTable"] th{background:#51447e!important;color:#fff!important;}
-[data-testid="stTable"] td{background:#203653!important;color:#edf3ff!important;}
-/* Make every form/help panel visible as a separate card. */
-div[data-testid="stForm"]{background:linear-gradient(135deg,rgba(68,61,120,.48),rgba(40,91,112,.38))!important;border:1px solid #7669b4!important;border-radius:14px!important;padding:14px!important;}
-[data-testid="stAlert"]:has([data-testid*="warning"]),[data-testid="stAlert"]:has([data-testid*="Warning"]){background:#51432e!important;border-color:#d2a85b!important;}
-[data-testid="stAlert"]:has([data-testid*="success"]),[data-testid="stAlert"]:has([data-testid*="Success"]){background:#204b46!important;border-color:#55b995!important;}
-[data-testid="stAlert"]:has([data-testid*="error"]),[data-testid="stAlert"]:has([data-testid*="Error"]){background:#513542!important;border-color:#d18aa4!important;}
-[data-testid="stAlert"]:has([data-testid*="info"]),[data-testid="stAlert"]:has([data-testid*="Info"]){background:#263956!important;border-color:#7892c2!important;}
-@media(max-width:700px){.block-container{padding:1.1rem 1rem 2rem;}.app-hero{padding:21px 19px;}h1{font-size:1.75rem!important;}}
-</style>
-<div class="app-hero">
-  <div class="app-kicker">Cybersecurity • Public Key Cryptography</div>
-  <div class="app-hero-title">Digital Signature &amp; Certificate Verification</div>
-  <div class="app-hero-copy">A practical verification workspace for document signatures, registered signer keys, X.509 certificate checks and multi-stage approvals.</div>
-  <div class="app-pills">
-    <span class="app-pill">RSA-2048</span><span class="app-pill">RSA-PSS</span>
-    <span class="app-pill">SHA-256</span><span class="app-pill">X.509 / PKI</span>
-    <span class="app-pill">SQLite Audit History</span>
-  </div>
-</div>
-""", unsafe_allow_html=True)
 init_db()
-st.markdown("**Verification workspace**  ·  Academic security prototype  ·  Admin-managed signer directory")
+st.title("🔐 Digital Signature & Certificate Verification System")
+st.caption("Academic prototype | RSA-PSS + SHA-256 | Admin-managed employee key directory")
 
 with st.expander("Important security note"):
     st.write(
@@ -162,7 +59,7 @@ if page == "Dashboard":
     st.divider()
     if total:
         st.dataframe(df[["timestamp", "action", "filename", "signature_status", "trust_status"]],
-                     use_container_width=True, hide_index=True, theme="dark")
+                     use_container_width=True, hide_index=True)
     else:
         st.info("No activity yet. Register a key, sign a document, or verify a signature.")
     employees = get_employees(active_only=False)
@@ -214,7 +111,7 @@ elif page == "Admin Key Registry":
     all_employees = get_employees(active_only=False)
     if all_employees:
         st.dataframe(pd.DataFrame(all_employees)[["id", "name", "role", "fingerprint", "status", "registered_at"]],
-                     use_container_width=True, hide_index=True, theme="dark")
+                     use_container_width=True, hide_index=True)
         selected_id = st.selectbox("Select key to revoke/reactivate",
                                    [e["id"] for e in all_employees],
                                    format_func=lambda x: next(f'{e["name"]} — {e["role"]} ({e["status"]})' for e in all_employees if e["id"] == x))
@@ -368,7 +265,7 @@ elif page == "Approval Workflow":
             st.dataframe(pd.DataFrame([{"Approver": a["name"], "Designation": a["role"],
                                         "Approval": f"Approval {i + 1}", "Time": a["timestamp"],
                                         "Key status": a["employee_status"]}
-                                       for i, a in enumerate(existing)]), use_container_width=True, hide_index=True, theme="dark")
+                                       for i, a in enumerate(existing)]), use_container_width=True, hide_index=True)
         if completed >= approval_limit:
             st.success("All approval stages have been recorded.")
         else:
@@ -399,7 +296,7 @@ elif page == "Activity History":
     rows = get_activities()
     if rows:
         history = pd.DataFrame(rows)
-        st.dataframe(history, use_container_width=True, hide_index=True, theme="dark")
+        st.dataframe(history, use_container_width=True, hide_index=True)
         st.download_button("Download CSV", history.to_csv(index=False).encode("utf-8"),
                            "activity_history.csv", mime="text/csv")
         if st.button("Clear activity history"):
@@ -414,17 +311,17 @@ elif page == "Workflow":
 
     st.markdown("""
     <style>
-    .wf-hero{padding:20px 22px;border:1px solid rgba(91,145,202,.55);border-radius:14px;
-      background:linear-gradient(120deg,rgba(18,54,101,.95),rgba(27,77,131,.92));margin-bottom:14px}
+    .wf-hero{padding:20px 22px;border:1px solid rgba(128,128,128,.28);border-radius:14px;
+      background:linear-gradient(120deg,rgba(50,90,150,.20),rgba(90,70,140,.10));margin-bottom:14px}
     .wf-kicker{font-size:12px;letter-spacing:1.4px;text-transform:uppercase;opacity:.72}
     .wf-title{font-size:25px;font-weight:700;margin:5px 0 7px}
     .wf-sub{font-size:14px;opacity:.82}
-    .wf-card{border:1px solid rgba(91,145,202,.45);border-radius:12px;padding:14px 15px;height:100%;background:#0d2850;color:#dcecff;}
+    .wf-card{border:1px solid rgba(128,128,128,.28);border-radius:12px;padding:14px 15px;height:100%;}
     .wf-num{font-size:12px;letter-spacing:1px;opacity:.7}
     .wf-card h4{font-size:16px;margin:5px 0 7px}
     .wf-card p{font-size:13px;opacity:.82;margin:0}
     .wf-flow{display:flex;flex-wrap:wrap;gap:7px;align-items:center;margin:10px 0 16px}
-    .wf-node{padding:8px 11px;border:1px solid rgba(91,145,202,.55);border-radius:9px;font-size:12px;font-weight:600;background:#123665;color:#dcecff}
+    .wf-node{padding:8px 11px;border:1px solid rgba(128,128,128,.35);border-radius:9px;font-size:12px;font-weight:600}
     .wf-arrow{opacity:.6;font-weight:700}
     </style>
     <div class="wf-hero">
@@ -724,7 +621,7 @@ elif page == "Workflow":
         activity_df = pd.DataFrame(live_activities)
         visible_columns = [c for c in ["timestamp", "action", "filename", "signature_status",
                                        "trust_status", "fingerprint", "details"] if c in activity_df.columns]
-        st.dataframe(activity_df[visible_columns], use_container_width=True, hide_index=True, theme="dark")
+        st.dataframe(activity_df[visible_columns], use_container_width=True, hide_index=True)
     else:
         st.info("No backend activity has been recorded yet. Complete a workflow step to create the first record.")
     with st.expander("Backend function map"):
@@ -738,6 +635,6 @@ elif page == "Workflow":
             {"Operation": "Approval persistence", "Module": "database.py", "Function": "add_approval() → approvals"},
             {"Operation": "Audit trail", "Module": "database.py", "Function": "add_activity() → activity"},
         ]
-        st.dataframe(pd.DataFrame(backend_rows), use_container_width=True, hide_index=True, theme="dark")
+        st.dataframe(pd.DataFrame(backend_rows), use_container_width=True, hide_index=True)
     st.info("Security scope: this is an academic prototype. It is not a production PKI, does not encrypt documents, and does not provide multi-level certificate path building or OCSP. Protect private keys and use test documents only.")
 
