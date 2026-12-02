@@ -89,6 +89,24 @@ div[data-testid="stExpander"] summary p,div[data-testid="stExpander"] summary sp
 .wf-hero{background:linear-gradient(120deg,#443d78,#24665e)!important;border-color:#8175b8!important;}
 .wf-card{background:linear-gradient(145deg,#293653,#1b4650)!important;border:1px solid #58728a!important;border-radius:13px;color:#edf3ff!important;}
 .wf-node{background:#3b426b!important;border:1px solid #7d78bd!important;border-radius:9px;color:#fff!important;}
+
+/* Clear visual hierarchy: section headings and content panels are distinct */
+h2{background:linear-gradient(100deg,rgba(139,117,232,.24),rgba(53,198,176,.10))!important;border-left:5px solid #a18cf5!important;border-bottom:1px solid rgba(139,117,232,.45)!important;border-radius:10px!important;padding:12px 16px!important;margin:1.15rem 0 .85rem!important;color:#f5f0ff!important;}
+h3{background:linear-gradient(100deg,rgba(53,198,176,.19),rgba(40,91,112,.12))!important;border-left:4px solid #35c6b0!important;border-radius:8px!important;padding:9px 13px!important;color:#c9fff2!important;margin-top:1rem!important;}
+h4{color:#ffd995!important;border-bottom:1px solid rgba(244,198,106,.4)!important;padding-bottom:6px!important;}
+[data-testid="stMarkdownContainer"] code,code{background:#342d59!important;color:#f7d8a6!important;border:1px solid #7465a8!important;border-radius:5px!important;padding:2px 5px!important;}
+/* Dark table theme across every tab (Streamlit dataframe canvas uses its own theme). */
+[data-testid="stDataFrame"]{background:#172943!important;border:1px solid #8b75e8!important;border-radius:12px!important;overflow:hidden!important;}
+[data-testid="stDataFrame"] [data-testid="stDataFrameResizable"]{background:#172943!important;}
+[data-testid="stTable"] table{background:#203653!important;color:#edf3ff!important;}
+[data-testid="stTable"] th{background:#51447e!important;color:#fff!important;}
+[data-testid="stTable"] td{background:#203653!important;color:#edf3ff!important;}
+/* Make every form/help panel visible as a separate card. */
+div[data-testid="stForm"]{background:linear-gradient(135deg,rgba(68,61,120,.48),rgba(40,91,112,.38))!important;border:1px solid #7669b4!important;border-radius:14px!important;padding:14px!important;}
+[data-testid="stAlert"]:has([data-testid*="warning"]),[data-testid="stAlert"]:has([data-testid*="Warning"]){background:#51432e!important;border-color:#d2a85b!important;}
+[data-testid="stAlert"]:has([data-testid*="success"]),[data-testid="stAlert"]:has([data-testid*="Success"]){background:#204b46!important;border-color:#55b995!important;}
+[data-testid="stAlert"]:has([data-testid*="error"]),[data-testid="stAlert"]:has([data-testid*="Error"]){background:#513542!important;border-color:#d18aa4!important;}
+[data-testid="stAlert"]:has([data-testid*="info"]),[data-testid="stAlert"]:has([data-testid*="Info"]){background:#263956!important;border-color:#7892c2!important;}
 @media(max-width:700px){.block-container{padding:1.1rem 1rem 2rem;}.app-hero{padding:21px 19px;}h1{font-size:1.75rem!important;}}
 </style>
 <div class="app-hero">
@@ -144,7 +162,7 @@ if page == "Dashboard":
     st.divider()
     if total:
         st.dataframe(df[["timestamp", "action", "filename", "signature_status", "trust_status"]],
-                     use_container_width=True, hide_index=True)
+                     use_container_width=True, hide_index=True, theme="dark")
     else:
         st.info("No activity yet. Register a key, sign a document, or verify a signature.")
     employees = get_employees(active_only=False)
@@ -196,7 +214,7 @@ elif page == "Admin Key Registry":
     all_employees = get_employees(active_only=False)
     if all_employees:
         st.dataframe(pd.DataFrame(all_employees)[["id", "name", "role", "fingerprint", "status", "registered_at"]],
-                     use_container_width=True, hide_index=True)
+                     use_container_width=True, hide_index=True, theme="dark")
         selected_id = st.selectbox("Select key to revoke/reactivate",
                                    [e["id"] for e in all_employees],
                                    format_func=lambda x: next(f'{e["name"]} — {e["role"]} ({e["status"]})' for e in all_employees if e["id"] == x))
@@ -350,7 +368,7 @@ elif page == "Approval Workflow":
             st.dataframe(pd.DataFrame([{"Approver": a["name"], "Designation": a["role"],
                                         "Approval": f"Approval {i + 1}", "Time": a["timestamp"],
                                         "Key status": a["employee_status"]}
-                                       for i, a in enumerate(existing)]), use_container_width=True, hide_index=True)
+                                       for i, a in enumerate(existing)]), use_container_width=True, hide_index=True, theme="dark")
         if completed >= approval_limit:
             st.success("All approval stages have been recorded.")
         else:
@@ -381,7 +399,7 @@ elif page == "Activity History":
     rows = get_activities()
     if rows:
         history = pd.DataFrame(rows)
-        st.dataframe(history, use_container_width=True, hide_index=True)
+        st.dataframe(history, use_container_width=True, hide_index=True, theme="dark")
         st.download_button("Download CSV", history.to_csv(index=False).encode("utf-8"),
                            "activity_history.csv", mime="text/csv")
         if st.button("Clear activity history"):
@@ -706,7 +724,7 @@ elif page == "Workflow":
         activity_df = pd.DataFrame(live_activities)
         visible_columns = [c for c in ["timestamp", "action", "filename", "signature_status",
                                        "trust_status", "fingerprint", "details"] if c in activity_df.columns]
-        st.dataframe(activity_df[visible_columns], use_container_width=True, hide_index=True)
+        st.dataframe(activity_df[visible_columns], use_container_width=True, hide_index=True, theme="dark")
     else:
         st.info("No backend activity has been recorded yet. Complete a workflow step to create the first record.")
     with st.expander("Backend function map"):
@@ -720,6 +738,6 @@ elif page == "Workflow":
             {"Operation": "Approval persistence", "Module": "database.py", "Function": "add_approval() → approvals"},
             {"Operation": "Audit trail", "Module": "database.py", "Function": "add_activity() → activity"},
         ]
-        st.dataframe(pd.DataFrame(backend_rows), use_container_width=True, hide_index=True)
+        st.dataframe(pd.DataFrame(backend_rows), use_container_width=True, hide_index=True, theme="dark")
     st.info("Security scope: this is an academic prototype. It is not a production PKI, does not encrypt documents, and does not provide multi-level certificate path building or OCSP. Protect private keys and use test documents only.")
 
